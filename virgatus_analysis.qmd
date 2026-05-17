@@ -1,0 +1,2431 @@
+---
+title: "Analysis of recombination foci in two males of Nothobranchius virgatus"
+author: "Sviatoslav Sidorov"
+date: "`r format(Sys.time(), '%d %B, %Y')`"
+format:
+  html:
+    df-print: kable
+    embed-resources: true
+    toc: true
+editor: source
+---
+
+## Load libraries and define paths and constants
+
+```{r, echo=FALSE, results='hide', message=FALSE}
+source("helpe.R")
+library(cowplot)
+library(scales)
+library(RColorBrewer)
+
+# Change the path to yours
+project.dir = "/your/project/dir" 
+
+# Change the path to yours
+data.dir = file.path(project.dir, "your", "data", "dir")
+
+# MicroMeasure Excel files for male 1,
+# available from Sviatoslav Sidorov upon a request
+# xlsx.dir.1 = file.path(data.dir, "N_virgatus_male1")
+
+# MicroMeasure Excel files for male 2,
+# available from Sviatoslav Sidorov upon a request
+# xlsx.dir.2 = file.path(data.dir, "N_virgatus_male2")
+
+# Change the path to yours
+results.dir = file.path(project.dir, "your", "results", "dir")
+
+# Change the path to yours
+plot.dir = file.path(project.dir, "your", "plots", "dir")
+
+dist.step = 0.01
+```
+
+## Load focus counts
+
+<!-- Load, reformat and concatenate all Excel count files for male 1: -->
+
+```{r, echo=FALSE}
+# virgatus.df.1 = readMicroMeasure(xlsx.dir.1)
+# 
+# write.table(virgatus.df.1,
+#             file.path(results.dir,
+#                       "virgatus_full_data_male1.tsv"),
+#             quote = F,
+#             sep = "\t",
+#             row.names = F,
+#             col.names = T)
+# 
+# saveRDS(virgatus.df.1,
+#         file.path(results.dir,
+#                   "virgatus_full_data_male1.rds"))
+```
+
+<!-- All files are good. -->
+
+<!-- Load, reformat and concatenate all Excel count files for male 2: -->
+
+```{r, echo=FALSE}
+# virgatus.df.2 = readMicroMeasure(xlsx.dir.2)
+# 
+# write.table(virgatus.df.2,
+#             file.path(results.dir,
+#                       "virgatus_full_data_male2.tsv"),
+#             quote = F,
+#             sep = "\t",
+#             row.names = F,
+#             col.names = T)
+# 
+# saveRDS(virgatus.df.2,
+#         file.path(results.dir,
+#                   "virgatus_full_data_male2.rds"))
+```
+
+<!-- All files are good. -->
+
+```{r, echo=FALSE}
+virgatus.df.1 = readRDS(file.path(data.dir,
+                                  "virgatus_full_data_male1.rds"))
+
+virgatus.df.2 = readRDS(file.path(data.dir,
+                                  "virgatus_full_data_male2.rds"))
+```
+
+Therefore, we have:
+
+```{r, echo=FALSE}
+cat("Number of cells from male 1: ", virgatus.df.1 %>% pull(xlsx.name) %>% unique() %>% length(), "\n")
+# 123
+
+cat("Number of cells from male 2: ", virgatus.df.2 %>% pull(xlsx.name) %>% unique() %>% length(), "\n")
+# 130
+
+cat("Number of SCs from male 1:", virgatus.df.1 %>% dplyr::select(xlsx.name, chr.rank.order) %>% distinct() %>% nrow(), "\n")
+# 1968
+
+cat("Number of SCs from male 2:", virgatus.df.2 %>% dplyr::select(xlsx.name, chr.rank.order) %>% distinct() %>% nrow(), "\n")
+# 2080
+```
+
+## Exclude cells that did not pass the manual review
+
+Exclude manually detected cells with SC overspreading, false pairs of foci or any other problems (see review Tables S1-S2):
+
+```{r, echo=FALSE}
+filter.cells = function(raw.df,
+                        filter.df) {
+  filtered.df = raw.df %>% 
+    left_join(filter.df,
+              by = c("xlsx.name" = "xlsx.name")) %>%
+    filter(final.filter == 0) %>%
+    dplyr::select(-final.filter)
+  return(filtered.df)
+}
+
+filter.df.list = lapply(c("male1", "male2"),
+                    function(male.id) {
+                      review.xlsx = file.path(data.dir, 
+                                              paste0("virgatus_", male.id, "_curation_SergSim.xlsx"))
+                      review.df = suppressMessages(read_excel(review.xlsx, col_names = T))
+                      review.df %<>% 
+                        dplyr::select(-comments) %>%
+                        rowwise() %>%
+                        mutate(final.filter = overspread + false.double + other) %>%
+                        ungroup() %>%
+                        dplyr::select(-overspread,
+                                      -false.double,
+                                      -other)
+                      return(review.df)
+                    })
+
+virgatus.df.1 = filter.cells(virgatus.df.1, filter.df.list[[1]])
+
+virgatus.df.2 = filter.cells(virgatus.df.2, filter.df.list[[2]])
+
+write.table(virgatus.df.1,
+            file = file.path(results.dir, "virgatus_male1_df_final.tsv"),
+            sep = "\t",
+            quote = F,
+            row.names = F,
+            col.names = T)
+
+write.table(virgatus.df.2,
+            file = file.path(results.dir, "virgatus_male2_df_final.tsv"),
+            sep = "\t",
+            quote = F,
+            row.names = F,
+            col.names = T)
+```
+
+After cell filtering, the numbers of cells and SCs are as follows (Tables S3-S4):
+
+```{r, echo=FALSE}
+cat("Number of cells from male 1: ", virgatus.df.1 %>% pull(xlsx.name) %>% unique() %>% length(), "\n")
+# 106
+
+cat("Number of cells from male 2: ", virgatus.df.2 %>% pull(xlsx.name) %>% unique() %>% length(), "\n")
+# 113
+
+cat("Number of SCs from male 1:", virgatus.df.1 %>% dplyr::select(xlsx.name, chr.rank.order) %>% distinct() %>% nrow(), "\n")
+# 1696
+
+cat("Number of SCs from male 2:", virgatus.df.2 %>% dplyr::select(xlsx.name, chr.rank.order) %>% distinct() %>% nrow(), "\n")
+# 1808
+```
+
+Importantly, each cell in male 1 and male 2 has exactly 16 SCs, as expected:
+
+```{r, echo=FALSE}
+cat("Number of SCs per male 1 cell: ",
+    virgatus.df.1 %>%
+      group_by(xlsx.name) %>%
+      mutate(sc.n = length(unique(chr.rank.order))) %>%
+      ungroup() %>%
+      pull(sc.n) %>%
+      unique(),
+    "\n")
+# 16
+
+cat("Number of SCs per male 2 cell: ",
+    virgatus.df.2 %>%
+      group_by(xlsx.name) %>%
+      mutate(sc.n = length(unique(chr.rank.order))) %>%
+      ungroup() %>%
+      pull(sc.n) %>%
+      unique(),
+    "\n")
+# 16
+```
+
+## Check the shapes of the distributions of the relative SC lengths
+
+Male 1 (Fig. 2B):
+
+```{r, echo=FALSE}
+p.1 = plotSCLengths(virgatus.df.1,
+                    plot.dir = plot.dir,
+                    plot.suffix = "_male1")
+
+p.1
+```
+
+Median relative lengths strictly decrease with the increasing SC rank, as expected. There are no pronounced bimodal (multimodal) distributions -- also, as expected. (Visually, SC7 is not pronounced enough to investigate; however, it motivates considering groups of sequential SC ranks, instead of individual SC ranks, in the downstream analysis).
+
+Male 2 (Fig. 2C):
+
+```{r, echo=FALSE}
+p.2 = plotSCLengths(virgatus.df.2,
+                    plot.dir = plot.dir,
+                    plot.suffix = "_male2")
+
+p.2
+```
+
+Median relative lengths strictly decrease with the increasing SC rank, as expected. There are no pronounced bimodal (multimodal) distributions, as expected.
+
+In both males, the long upper tail of the SC1 distribution can be explained by the fact that this distribution contains all the longest SCs, while the distributions for other SC ranks are limited by the presence of a higher-rank distribution. Indeed, if an SC is much longer than any other SC in a distribution for the SC rank $r$ = 2, 3, ..., 16, then very likely such an SC will be included in the distribution for one of the higher ranks (1, 2, ..., 15). Similarly, if an SC is "too short" for a given distribution, it will most likely be assigned to one of the distributions for the lower ranks.
+
+## Check the means of relative SC lengths
+
+Generate a table of mean relative SC lengths and the respective standard deviations:
+
+```{r, echo=FALSE}
+relative.length.df = virgatus.df.1 %>%
+  dplyr::mutate(male.id = "male1") %>%
+  dplyr::bind_rows(virgatus.df.2 %>%
+                     dplyr::mutate(male.id = "male2")) %>%
+  dplyr::select(male.id,
+                xlsx.name,
+                chr.rank.order,
+                chr.length.percent) %>%
+  dplyr::distinct() %>%
+  dplyr::group_by(male.id,
+                  chr.rank.order) %>%
+  dplyr::mutate(chr.length.percent.mean = mean(chr.length.percent),
+                chr.length.percent.sd = sd(chr.length.percent)) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(-xlsx.name,
+                -chr.length.percent) %>%
+  distinct() %>%
+  dplyr::mutate(chr.length.percent.mean = round(chr.length.percent.mean * 100, 1),
+                chr.length.percent.sd = round(chr.length.percent.sd * 100, 1))
+
+write.table(relative.length.df,
+            file.path(results.dir, "relative_length_table.tsv"),
+            quote = F,
+            sep = "\t",
+            row.names = F,
+            col.names = T)
+```
+
+Check the means of relative SC lengths for male 1:
+
+```{r, echo=FALSE}
+male1.mean.check.res = checkRelativeLengthMeans(virgatus.df.1)
+
+cat("Min average relative SC length:", round(male1.mean.check.res$min.mean * 100, 2), "%\n")
+# 2.69 %
+
+cat("Max average relative SC length:", round(male1.mean.check.res$max.mean * 100, 2), "%\n")
+# 9.61 %
+
+cat("Sum of average relative SC lengths:", male1.mean.check.res$sum.mean * 100, "%\n")
+# 100 %
+```
+
+The sum of average relative SC lengths in male 1 is exactly 100%, as expected (see the proof of the expected value of 1 [100%] at the end of the report; Note S1).
+
+Check the means of relative SC lengths for male 2:
+
+```{r, echo=FALSE}
+male2.mean.check.res = checkRelativeLengthMeans(virgatus.df.2)
+
+cat("Min average relative SC length:", round(male2.mean.check.res$min.mean * 100, 2), "%\n")
+# 2.41 %
+
+cat("Max average relative SC length:", round(male2.mean.check.res$max.mean * 100, 2), "%\n")
+# 9.33 %
+
+cat("Sum of average relative SC lengths:", male2.mean.check.res$sum.mean * 100, "%\n")
+# 100 %
+```
+
+The sum of average relative SC lengths in male 2 is exactly 100%, as expected.
+
+Finally, the minimal and maximal average relative SC lengths are very similar in male 1 and male 2, as expected for individuals of the same species.
+
+## Calculate mean numbers of foci per cell and per SC rank
+
+Calculate the mean number of foci per cell:
+
+Male 1:
+
+```{r, echo=FALSE}
+n.foci.per.cell.res.1 = calcNFociPerCell(virgatus.df.1)
+
+mean.n.foci.per.cell.1 = n.foci.per.cell.res.1$mean.n.foci
+
+sd.n.foci.per.cell.1 = n.foci.per.cell.res.1$sd.n.foci
+
+cat("The mean focus number per cell:", mean.n.foci.per.cell.1, "\n")
+# 16.26415
+
+cat("The standard deviation of focus numbers per cell:", sd.n.foci.per.cell.1, "\n")
+#  0.503358
+```
+
+Male 2:
+
+```{r, echo=FALSE}
+n.foci.per.cell.res.2 = calcNFociPerCell(virgatus.df.2)
+
+mean.n.foci.per.cell.2 = n.foci.per.cell.res.2$mean.n.foci
+
+sd.n.foci.per.cell.2 = n.foci.per.cell.res.2$sd.n.foci
+
+cat("The mean focus number per cell:", mean.n.foci.per.cell.2, "\n")
+# 16.99115
+
+cat("The standard deviation of focus numbers per cell:", sd.n.foci.per.cell.2, "\n")
+# 1.153377
+```
+
+The greater mean and standard deviation of the number of foci per cell in male 2 suggest that it has more SCs with more than one focus, than male 1.
+
+Calculate the mean focus number per SC rank:
+
+Male 1 (Table S8):
+
+```{r, echo=FALSE}
+n.foci.per.sc.res.1 = calcNFociPerSC(virgatus.df.1)
+
+write.table(n.foci.per.sc.res.1,
+            file.path(results.dir, "mean_and_sd_n_foci_per_sc_rank_male1.tsv"),
+            quote = F,
+            sep = "\t",
+            row.names = F,
+            col.names = T)
+
+n.foci.per.sc.res.1
+```
+
+Male 2 (Table S9):
+
+```{r, echo=FALSE}
+n.foci.per.sc.res.2 = calcNFociPerSC(virgatus.df.2)
+
+write.table(n.foci.per.sc.res.2,
+            file.path(results.dir, "mean_and_sd_n_foci_per_sc_rank_male2.tsv"),
+            quote = F,
+            sep = "\t",
+            row.names = F,
+            col.names = T)
+
+n.foci.per.sc.res.2
+```
+
+## Stratify SCs by the number of foci
+
+For male 1, calculate and plot proportions of SCs with different numbers of foci (Fig. 2E):
+
+```{r, echo=FALSE}
+p.list.1 = plotSCPropPerFocusN(virgatus.df.1,
+                               plot.dir = plot.dir,
+                               plot.suffix = "_male1")
+
+p.list.1$plot
+```
+
+Two foci occur in the first 7 SC ranks (3-5 SCs with two foci per rank; Table S6):
+
+```{r, echo=FALSE}
+write.table(p.list.1$df %>%
+              mutate(number.of.points = as.numeric(as.character(number.of.points))) %>%
+              filter(number.of.points > 1),
+            file.path(results.dir, 
+                      "male1_scs_with_focus_pairs_n_prop_SCs.tsv"),
+            sep = "\t",
+            quote = F,
+            row.names = F,
+            col.names = T)
+
+p.list.1$df %>%
+  filter(number.of.points == 2)
+```
+
+Of note, SC ranks 1 and 2 have two foci more frequently (in five SCs) than the other five SC ranks (in four or three SCs), which matches the fact that SC1 and SC2 are the longest of all and, therefore, give the widest space for MLH1 foci to escape interference.
+
+Additionally, for male 1 we have:
+
+```{r, echo=FALSE}
+cat("(The number of cells with >= 1 SC with > 1 focus) / (the total number of cells):", 
+    virgatus.df.1 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      filter(number.of.points > 1) %>% 
+      pull(xlsx.name) %>% 
+      unique() %>% 
+      length(), "/",
+    virgatus.df.1 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      pull(xlsx.name) %>% 
+      unique() %>% 
+      length(),
+    "\n")
+# 25 / 106
+```
+
+For male 2, calculate and plot proportions of SCs with different numbers of foci (Fig. 2F):
+
+```{r, echo=FALSE}
+p.list.2 = plotSCPropPerFocusN(virgatus.df.2,
+                               plot.dir = plot.dir,
+                               plot.suffix = "_male2")
+
+p.list.2$plot
+```
+
+For foci in pairs, male 2 has a clear preference for the first 6 SC ranks, in contrast to male 1 who has pairs of foci almost non-preferentially across the first seven SC ranks. Strikingly, SC3 has a triplet of foci, which we will cover later in the analysis.
+
+In male 2, 14 SC ranks have two foci and 1 SC rank has 3 foci, while the number of SCs with more than one focus ranges from 1 to 20, depending on the SC rank (Table S7):
+
+```{r, echo=FALSE}
+write.table(p.list.2$df %>%
+              mutate(number.of.points = as.numeric(as.character(number.of.points))) %>%
+              filter(number.of.points > 1),
+            file.path(results.dir, 
+                      "male2_scs_with_focus_pairs_n_prop.tsv"),
+            sep = "\t",
+            quote = F,
+            row.names = F,
+            col.names = T)
+
+p.list.2$df %>%
+  mutate(number.of.points = as.numeric(as.character(number.of.points))) %>%
+  filter(number.of.points > 1)
+```
+
+Additionally, for male 2 we have:
+
+```{r, echo=FALSE}
+cat("(The number of cells with >= 1 SC with > 1 focus) / (the total number of cells):", 
+    virgatus.df.2 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      filter(number.of.points > 1) %>% 
+      pull(xlsx.name) %>% 
+      unique() %>% 
+      length(), "/",
+    virgatus.df.2 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      pull(xlsx.name) %>% 
+      unique() %>% 
+      length(),
+    "\n")
+# 65 / 113
+```
+
+The difference between the proportions of cells with at least one SC with more than one focus in male 1 and male 2 is significant under a p-value cutoff of 5%:
+
+```{r, echo=FALSE}
+prop.test(x = c(25, 65), 
+          n = c(106, 113), 
+          alternative = "two.sided")
+```
+
+Therefore, male 2 has significantly more cells with SCs with multiple foci than male 1.
+
+Calculate the numbers of SCs with only one focus in both males:
+
+```{r, echo=FALSE}
+n.singlef.sc.male1 = p.list.1$df %>%
+  mutate(number.of.points = as.integer(as.character(number.of.points))) %>%
+  filter(number.of.points == 1) %>%
+  pull(number.of.scs) %>%
+  sum()
+
+cat("The number of SCs in male 1 with a single focus:",
+    n.singlef.sc.male1, "\n")
+# 1668
+
+n.all.sc.male1 = p.list.1$df %>%
+  mutate(number.of.points = as.integer(as.character(number.of.points))) %>%
+  filter(number.of.points == 1) %>%
+  pull(total.number.of.scs) %>%
+  sum()
+
+cat("The total number of SCs in male 1:",
+    n.all.sc.male1, "\n")
+# 1696
+
+cat("The percentage of single-focus SCs in male 1:",
+    n.singlef.sc.male1 / n.all.sc.male1 * 100, "\n")
+# 98.34906
+
+n.singlef.sc.male2 = p.list.2$df %>%
+  mutate(number.of.points = as.integer(as.character(number.of.points))) %>%
+  filter(number.of.points == 1) %>%
+  pull(number.of.scs) %>%
+  sum()
+
+cat("The number of SCs in male 2 with a single focus:",
+    n.singlef.sc.male2, "\n")
+# 1697
+
+n.all.sc.male2 = p.list.2$df %>%
+  mutate(number.of.points = as.integer(as.character(number.of.points))) %>%
+  filter(number.of.points == 1) %>%
+  pull(total.number.of.scs) %>%
+  sum()
+
+cat("The total number of SCs in male 2:",
+    n.all.sc.male2, "\n")
+# 1808
+
+cat("The percentage of single-focus SCs in male 2:",
+    n.singlef.sc.male2 / n.all.sc.male2 * 100, "\n")
+# 93.86062
+```
+
+Accordingly, numbers of SCs with multiple foci are the following:
+
+```{r, echo=FALSE}
+cat("(The number of SCs with > 1 focus) / (the total number of SCs) in male 1:", 
+    virgatus.df.1 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      filter(number.of.points > 1) %>% 
+      distinct() %>%
+      nrow(), "/",
+    virgatus.df.1 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      distinct() %>%
+      nrow(),
+    "\n")
+# 28 / 1696
+
+cat("(The number of SCs with > 1 focus) / (the total number of SCs) in male 1:", 
+    virgatus.df.2 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      filter(number.of.points > 1) %>% 
+      distinct() %>%
+      nrow(), "/",
+    virgatus.df.2 %>% 
+      dplyr::select(xlsx.name, chr.rank.order, number.of.points) %>% 
+      distinct() %>%
+      nrow(),
+    "\n")
+# 111 / 1808
+```
+
+The difference between the proportions of SCs with more than one focus in male 1 and male 2 is significant under a p-value cutoff of 5%:
+
+```{r, echo=FALSE}
+prop.test(x = c(28, 111), 
+          n = c(1696, 1808), 
+          alternative = "two.sided")
+```
+
+## Analyze the total distribution of the relative distances of single foci from the centromere
+
+For male 1, plot the distribution of single foci across all SCs and test in which relative distance bins (if any) the distribution significantly differs from the uniform one (FDR = 10%; Fig. 3A):
+
+```{r, echo=FALSE}
+res.1 = plotFocusDistHistogram(total.df = virgatus.df.1,
+                               marker = "MLH1",
+                               focus.n = 1,
+                               group.scs = "all",
+                               dist.step = dist.step,
+                               stat.type = "percent",
+                               test.uniform = T,
+                               fdr = 0.1,
+                               plot.dir = plot.dir,
+                               plot.suffix = "_male1")
+
+res.1$plots[[1]]
+```
+
+There are preferred relative distances of 33-40% (with a separate significant bin at 28-29%) and 73-75% (with a separate significant bin at 68-69%). Also, as expected, MLH1 foci are significantly depleted near centromeres (there are no foci in the first 6% of the SC length). However, unexpectedly, foci are also significantly depleted near telomeres, which may be due to peritelomeric heterochromatin (there are no MLH1 foci in the last 4% of the SC length).
+
+Plot the same distribution for male 2 (Fig. 3B):
+
+```{r, echo=FALSE}
+res.2 = plotFocusDistHistogram(total.df = virgatus.df.2,
+                               marker = "MLH1",
+                               focus.n = 1,
+                               group.scs = "all",
+                               dist.step = dist.step,
+                               stat.type = "percent",
+                               test.uniform = T,
+                               fdr = 0.1,
+                               plot.dir = plot.dir,
+                               plot.suffix = "_male2")
+
+res.2$plots[[1]]
+```
+
+The distribution of single MLH1 foci in male 2 has one broad significant peak at ~16-32% of the relative SC length and a second narrow significant peak at 71-73%. Therefore, in male 2, the proximal peak is shifted towards the centromere, in comparison to the proximal significant peak in male 1, and the ranges of the relative SC length under the two proximal peaks do not overlap. Additionally, in male 2, foci are significantly depleted near centromeres and telomeres, like in male 1.
+
+Use the Kolmogorov-Smirnov test to check if the two distributions are significantly different (under the p-value cutoff of 0.05; Fig. 3C):
+
+```{r, echo=FALSE}
+res.12 = plotFocusDistHistogram(total.df = virgatus.df.1 %>%
+                                   mutate(individ.id = "male1") %>%
+                                   bind_rows(virgatus.df.2 %>%
+                                               mutate(individ.id = "male2")),
+                                split.param = "individ.id",
+                                same.distrib = F,
+                                marker = "MLH1",
+                                focus.n = 1,
+                                group.scs = "all",
+                                dist.step = dist.step,
+                                stat.type = "percent",
+                                distrib.position = "overlap",
+                                custom.palette = c("red", "pink"),
+                                test.uniform = F,
+                                test.diff.ks = T, 
+                                test.diff.bin = T,
+                                test.diff.bin.target = "male2",
+                                fdr = 0.1,
+                                plot.dir = plot.dir,
+                                plot.suffix = "")
+
+res.12$plots$`1-16`
+```
+
+First of all, the two distributions are significantly different (Kolmogorov-Smirnov test p = 0.00054 < 0.05). Secondly, a clear local difference between the two distributions is that in male 2, single foci appear at the relative distance of 16-24% and in the majority of bins within the 81-100% range significantly more frequently than in male 1 (FDR = 10%). Moreover, male2 MLH1 foci are situated slightly closer to the centromere and the telomere, than male1 foci (see the non-zero frequencies in the male2 distribution for bins 4-6% and 96-99%). Additionally, in male 2, the frequencies in 11 out of 36 bins at the relative distances of 33-69% are significantly lower than the corresponding frequencies in male 1 (FDR = 10%). 
+
+These properties of the male 2 distribution suggest that its MLH1 foci are shifted towards the centromere and the telomere, in comparison to male1. However, if we consider the proximal 16% of the relative SC length (range [0%; 16%), before the first high significant peak in male 2) and, symmetrically, the distal 16% of the relative SC length (range [84%; 100%], including the telomere), we find a difference between these regions. Namely, within the proximal 16% of the SC length, male 2 foci occur significantly more frequently only in 2 bins (4-6%) out of 16, in contrast to the distal 16% of the SC length, where male 2 foci occur significantly more frequently in 7 bins out of 16. The difference between the two proportions (2/16 and 7/16) suggests that the suppression of recombination near telomeres is weaker than near centromeres. Importantly, we do not test the statistical significance of the difference between the proportions, because our visual selection of the ranges with a striking difference in the number of significant bins would lower the p-value of the test, in comparison to a random selection of two ranges. Instead, we would need independent data to test the possible significance of the difference between the proximal and distal 16% ranges of the SC length.
+
+## Analyze distributions of relative distances of single foci from the centromere per SC group
+
+For male 1, plot the distributions of the relative distances of single foci from the centromere (Fig. 4A-D):
+
+```{r, echo=FALSE, fig.width=16, fig.height=10}
+sc.groups = list(1:4, 5:8, 9:12, 13:16)
+
+res.1 = plotFocusDistHistogram(total.df = virgatus.df.1,
+                               marker = "MLH1",
+                               focus.n = 1,
+                               group.scs = sc.groups,
+                               dist.step = dist.step,
+                               stat.type = "percent",
+                               test.uniform = T,
+                               fdr = 0.1,
+                               plot.dir = plot.dir,
+                               plot.suffix = "_male1")
+
+mf.plot.1 = cowplot::plot_grid(plotlist = res.1$plots,
+                               align = "hv",
+                               nrow = ceiling(length(sc.groups) / 2),
+                               ncol = 2)
+
+mf.plot.1
+
+ggsave2(file.path(plot.dir, "male1_each_SC_relative_dist_hist.pdf"),
+        mf.plot.1,
+        width = 16,
+        height = 10)
+```
+
+For male 2, plot the distributions of the relative distances of single foci from the centromere (Fig. 4F-I):
+
+```{r, echo=FALSE, fig.width=16, fig.height=10}
+sc.groups = list(1:4, 5:8, 9:12, 13:16)
+
+res.2 = plotFocusDistHistogram(total.df = virgatus.df.2,
+                               marker = "MLH1",
+                               focus.n = 1,
+                               group.scs = sc.groups,
+                               dist.step = dist.step,
+                               stat.type = "percent",
+                               test.uniform = T,
+                               fdr = 0.1,
+                               plot.dir = plot.dir,
+                               plot.suffix = "_male2")
+
+mf.plot.2 = cowplot::plot_grid(plotlist = res.2$plots,
+                               align = "hv",
+                               nrow = ceiling(length(sc.groups) / 2),
+                               ncol = 2)
+
+mf.plot.2
+
+ggsave2(file.path(plot.dir, "male2_each_SC_relative_dist_hist.pdf"),
+        mf.plot.2,
+        width = 16,
+        height = 10)
+```
+
+## Compare aggregated single focus distributions for SC13-16 vs SC1-4
+
+To test the statistical significance of the changes in the shape of the distributions shown above, we performed the Kolmogorov-Smirnov test of the difference between the SC13-16 and SC1-4 distributions under a cutoff of 5%. 
+
+Male1 (Fig. 4E):
+
+```{r, echo=FALSE}
+res.1.long.short = plotFocusDistHistogram(total.df = virgatus.df.1 %>%
+                                            filter(chr.rank.order %in% c(1:4, 13:16)) %>%
+                                            mutate(sc.rank.group = ifelse(chr.rank.order %in% 1:4,
+                                                                          "1-4", "13-16")),
+                                          split.param = "sc.rank.group",
+                                          same.distrib = F,
+                                          marker = "MLH1",
+                                          focus.n = 1,
+                                          group.scs = "all",
+                                          dist.step = dist.step,
+                                          stat.type = "percent",
+                                          distrib.position = "overlap",
+                                          custom.palette = c("darkred", "orange"),
+                                          test.uniform = F,
+                                          test.diff.ks = T,
+                                          test.diff.bin = T,
+                                          test.diff.bin.target = "13-16",
+                                          fdr = 0.1,
+                                          plot.dir = plot.dir,
+                                          plot.suffix = "_male1")
+
+res.1.long.short$plots$`1-4, 13-16`
+```
+
+The two distributions are statistically different: as a whole (Kolmogorov-Smirnov p = 1.2e-6 < 0.05) and in the majority of individual relative distance bins (FDR = 10%). While SC1-4 demonstrate the two peaks, a proximal and a distal, that we saw in the total distribution of single foci, SC13-16 show the opposite distribution shape, with the majority of their single foci accumulated in the central part of the SC. 
+
+This significant difference and the intermediate distribution shapes shown above suggest that, upon the shortening of SCs, the preferential MLH1 binding regions widen and move from the sides to the middle part of the distribution where they merge. This is in line with the fact that chromosomes start to pair from their ends, and that the longer chromosomes should take longer to pair than shorter ones. Indeed, for the longer chromosomes, the middle part of the SC may not be available for MLH1 long enough for it to bind, while for the shorter chromosomes the whole length of the SC becomes available quicker, allowing MLH1 to bind at loci with the minimal suppression by the centromere and telomere (that is, in the middle of an SC). Additionally, as expected, the depletion of foci at the centromere and telomere widens, in percents, with the decrease of the SC length. This is because the pericentromeric and peritelomeric focus suppression should act in absolute units of length which become relatively bigger with the decreasing absolute SC length.
+
+Importantly, the difference of the observed distribution from the expected uniform one is significant only for SC13-16. However, as the two side peaks in the SC1-4 distribution are quite pronounced, we expect that they may become significant with more data.
+
+Male2 (Fig. 4J):
+
+```{r, echo=FALSE}
+res.2.long.short = plotFocusDistHistogram(total.df = virgatus.df.2 %>%
+                                            filter(chr.rank.order %in% c(1:4, 13:16)) %>%
+                                            mutate(sc.rank.group = ifelse(chr.rank.order %in% 1:4,
+                                                                          "1-4", "13-16")),
+                                          split.param = "sc.rank.group",
+                                          same.distrib = F,
+                                          marker = "MLH1",
+                                          focus.n = 1,
+                                          group.scs = "all",
+                                          dist.step = dist.step,
+                                          stat.type = "percent",
+                                          distrib.position = "overlap",
+                                          custom.palette = c("darkred", "orange"),
+                                          test.uniform = F,
+                                          test.diff.ks = T,
+                                          test.diff.bin = T,
+                                          test.diff.bin.target = "13-16",
+                                          fdr = 0.1,
+                                          plot.dir = plot.dir,
+                                          plot.suffix = "_male2")
+
+res.2.long.short$plots$`1-4, 13-16`
+```
+
+For male2, the two distributions are also significantly different (p = 0.0041 < 0.05), and the distribution from SC13-16 looks more uniform than the one from SC1-4. Indeed, the distribution for SC13-16 is significantly higher in the middle of SCs, and there are fewer significantly different bins at the flanks of the two distributions where the SC1-4 distribution has peaks.
+
+The significant difference between the SC13-16 and SC1-4 distributions, as well as the shapes of intermediate distributions, suggest the same trend for the single foci distribution along the SC as for male 1. However, in male 2, in contrast to the overall distribution, the SC1-4 distribution is almost symmetric, even with a slight preference for the distal half of the SC (although, we must note that the distal half of the distribution has only one significant bin). In turn, the asymmetry of the overall distribution must be coming from the distributions for SC5-8 and SC9-12 where only the proximal peak is significant. It means that MLH1 somehow favours the proximal half of these SCs in male 2, in comparison to the distal half.
+
+## Analyze the total distribution of the relative distances from the centromere to foci in pairs
+
+For male 1, plot and test for uniformity the overall distribution of foci occurring in pairs (Fig. 5A):
+
+```{r, echo=FALSE}
+res.1.double = plotFocusDistHistogram(total.df = virgatus.df.1,
+                                      marker = "MLH1",
+                                      focus.n = 2,
+                                      group.scs = "all",
+                                      dist.step = dist.step,
+                                      stat.type = "percent",
+                                      test.uniform = T,
+                                      fdr = 0.1,
+                                      plot.dir = plot.dir,
+                                      plot.suffix = "_male1")
+
+res.1.double$plots[[1]]
+```
+
+There are no relative distance bins with focus frequencies significantly different from the ones expected in a uniform distribution. We hypothesize that the number of SCs with two MLH1 foci in male 1 is too small for any significant differences to emerge.
+
+For male 2, plot and test for uniformity the overall distribution of foci occurring in pairs (Fig. 5B):
+
+```{r, echo=FALSE}
+res.2.double = plotFocusDistHistogram(total.df = virgatus.df.2,
+                                      marker = "MLH1",
+                                      focus.n = 2,
+                                      group.scs = "all",
+                                      dist.step = dist.step,
+                                      stat.type = "percent",
+                                      test.uniform = T,
+                                      fdr = 0.1,
+                                      plot.dir = plot.dir,
+                                      plot.suffix = "_male2")
+
+res.2.double$plots[[1]]
+```
+
+This distribution is considerably larger than the distribution for male 1 (110 SCs with two foci in male 2 vs only 28 such SCs in male 1), and its shape is dramatically different. Indeed, similar to the overall single-focus distribution of male 2, it demonstrates preferred focus formation in a proximal region and, to a lesser extent, in the distal one. However, importantly, any conclusions about this distribution are limited by the fact that it has only one bin with a significant difference from the expected uniform distribution. Of note, peritelomeric bins have non-zero focus frequencies (apart from the very last one), as opposed to the pericentromeric ones, confirming the stronger pericentromeric suppression of recombination that we hypothesized above based on the overall single-focus distributions. 
+
+Importantly, the shape of the distribution of MLH1 foci in pairs in male 2 agrees with the known phenomenon of interference between foci on the same SC. Indeed, for a second focus to occur on the same SC, there should be enough space on one side from the first focus, which happens only if the first focus occurs close to the telomere or centromere. Additionally, the second focus would occur if it is close enough to the centromere or telomere to escape the interference with the first focus (but not too close to be suppressed).
+
+To check if any particular SC ranks drive the overall distribution of MLH1 foci in pairs in male 2, stratify the distribution by group of SCs with similar lengths: SC1-4, SC5-8, SC9-11, SC13-15 (Fig. S2):
+
+```{r, echo=FALSE}
+res.2.double.strat = plotFocusDistHistogram(total.df = virgatus.df.2,
+                                            marker = "MLH1",
+                                            focus.n = 2,
+                                            group.scs = list(1:4, 5:8, 9:11, 13:15),
+                                            dist.step = dist.step,
+                                            stat.type = "percent",
+                                            test.uniform = T,
+                                            fdr = 0.1,
+                                            plot.dir = plot.dir,
+                                            plot.suffix = "_male2")
+
+res.2.double.strat$plots[[1]]
+res.2.double.strat$plots[[2]]
+res.2.double.strat$plots[[3]]
+res.2.double.strat$plots[[4]]
+```
+
+## Compare distributions of single foci and foci in pairs
+
+Male1 (Fig. 5C):
+
+```{r, echo=FALSE}
+res.1.single.double = plotFocusDistHistogram(total.df = virgatus.df.1,
+                                             split.param = "number.of.points",
+                                             same.distrib = F,
+                                             marker = "MLH1",
+                                             focus.n = 1:2,
+                                             group.scs = "all",
+                                             dist.step = dist.step,
+                                             stat.type = "percent",
+                                             distrib.position = "overlap",
+                                             test.uniform = F,
+                                             test.diff.ks = T, # F
+                                             # test.diff.type = "whole",
+                                             test.diff.bin = T,
+                                             test.diff.bin.target = 2,
+                                             fdr = 0.1,
+                                             plot.dir = plot.dir,
+                                             plot.suffix = "_male1")
+
+res.1.single.double$plots$`1-16`
+```
+
+The two distributions are not statistically different (p = 0.074 > 0.05). However, the distribution of foci in pairs has significantly more foci in two proximal bins at 4-6% of the SC length (FDR = 10%). This fact may be explained by the interference between foci occurring on the same SC.
+
+Male2 (Fig. 5D): 
+
+```{r, echo=FALSE}
+res.2.single.double = plotFocusDistHistogram(total.df = virgatus.df.2,
+                                             split.param = "number.of.points",
+                                             same.distrib = F,
+                                             marker = "MLH1",
+                                             focus.n = 1:2,
+                                             group.scs = "all",
+                                             dist.step = dist.step,
+                                             stat.type = "percent",
+                                             distrib.position = "overlap",
+                                             test.uniform = F,
+                                             test.diff.ks = T, 
+                                             test.diff.bin = T,
+                                             test.diff.bin.target = 2,
+                                             fdr = 0.1,
+                                             plot.dir = plot.dir,
+                                             plot.suffix = "_male2")
+
+res.2.single.double$plots$`1-16`
+```
+
+For male 2, the difference between the distributions of single foci and foci in pairs is significant (Kolmogorov-Smirnov test p = 4.5e-6 < 0.05), and the proximal and distal peaks of the latter distribution are shifted towards the respective ends of SCs, with some bins demonstrating a significant difference between the frequencies from the two distributions at the FDR of 10%. The interference between foci in pairs is an obvious explanation for this observation.
+
+The following plots, showing overlapping focus *counts*, instead of percentages, demonstrate the prevalence of single foci in both males (Fig. S3).
+
+Male1:
+
+```{r, echo=FALSE}
+res.1.single.double.counts = plotFocusDistHistogram(total.df = virgatus.df.1,
+                                                    split.param = "number.of.points",
+                                                    same.distrib = F,
+                                                    marker = "MLH1",
+                                                    focus.n = 1:2,
+                                                    group.scs = "all",
+                                                    dist.step = dist.step,
+                                                    stat.type = "count",
+                                                    distrib.position = "overlap",
+                                                    test.uniform = F,
+                                                    test.diff.ks = F, 
+                                                    test.diff.bin = F,
+                                                    test.diff.bin.target = NA,
+                                                    fdr = 0.1,
+                                                    plot.dir = plot.dir,
+                                                    plot.suffix = "_male1")
+
+res.1.single.double.counts$plots$`1-16`
+```
+
+Male2:
+
+```{r, echo=FALSE}
+res.2.single.double.counts = plotFocusDistHistogram(total.df = virgatus.df.2,
+                                                    split.param = "number.of.points",
+                                                    same.distrib = F,
+                                                    marker = "MLH1",
+                                                    focus.n = 1:3,
+                                                    group.scs = "all",
+                                                    dist.step = dist.step,
+                                                    stat.type = "count",
+                                                    distrib.position = "overlap",
+                                                    test.uniform = F,
+                                                    test.diff.ks = F, 
+                                                    test.diff.bin = F,
+                                                    test.diff.bin.target = NA,
+                                                    fdr = 0.1,
+                                                    plot.dir = plot.dir,
+                                                    plot.suffix = "_male2")
+
+res.2.single.double.counts$plots$`1-16`
+```
+
+## Analyze the total distribution of single foci and foci in pairs along the SC
+
+For male 1, plot the overall, stacked, focus distribution (Fig. 6E):
+
+```{r, echo=FALSE}
+res.1.both.stacked = plotFocusDistHistogram(total.df = virgatus.df.1,
+                                            split.param = "number.of.points",
+                                            marker = "MLH1",
+                                            focus.n = 1:2,
+                                            group.scs = "all",
+                                            dist.step = dist.step,
+                                            stat.type = "percent",
+                                            test.uniform = T, 
+                                            plot.dir = plot.dir,
+                                            plot.suffix = "_male1")
+
+res.1.both.stacked$plots$`1-16`
+```
+
+The total focus frequency distribution for male 1 is different from the expected uniform distribution near centromeres and telomeres and also in two wide peaks in the middle part of the SC (in this region, bins with significant differences are located from 21% to 40% and from 68% to 75% of the SC length). This pattern of significant differences from the uniform distribution is expected, because most of male 1 foci are single, and for these the pattern is very similar (see above). 
+
+Plot the same total stacked distribution for male 2 (Fig. 6F):
+
+```{r, echo=FALSE}
+res.2.both.stacked = plotFocusDistHistogram(total.df = virgatus.df.2,
+                                            marker = "MLH1",
+                                            focus.n = 1:3,
+                                            group.scs = "all",
+                                            dist.step = dist.step,
+                                            stat.type = "percent",
+                                            test.uniform = T, 
+                                            plot.dir = plot.dir,
+                                            plot.suffix = "_male2")
+
+res.2.both.stacked$plots$`1-16`
+```
+
+A pronounced proximal peak and a broad distal peak are present, as expected. The pattern of significant differences is quite similar to the one for single foci only (presumably, because they dominate the overall focus distribution, despite the considerable number of foci occurring in pairs in male 2). An interesting difference is that the total distribution has two bins (56-57% and 58-59%) that are significantly depleted, in comparison to the expected uniform distribution. These bins were not significant in the single-focus distribution although they contain only single foci. Presumably, they became significant in the total distribution because of the increase in the number of foci in the proximal and distal regions after adding foci in pairs.
+
+## Analyze the distribution of all foci along each SC rank
+
+Check if a particular SC rank shows a systematic difference from other ranks, in terms of the MLH1 focus distribution, that would suggest that it is a sex chromosome.
+
+Male 1 (Fig. S5-S6):
+
+```{r, echo=FALSE}
+res.1.both.stacked.persc = plotFocusDistHistogram(total.df = virgatus.df.1,
+                                                  split.param = "number.of.points",
+                                                  marker = "MLH1",
+                                                  focus.n = 1:2,
+                                                  group.scs = as.list(seq_len(16)),
+                                                  dist.step = dist.step,
+                                                  stat.type = "percent",
+                                                  test.uniform = T, 
+                                                  plot.dir = plot.dir,
+                                                  plot.suffix = "_male1")
+
+res.1.both.stacked.persc$plots$`1`
+res.1.both.stacked.persc$plots$`2`
+res.1.both.stacked.persc$plots$`3`
+res.1.both.stacked.persc$plots$`4`
+res.1.both.stacked.persc$plots$`5`
+res.1.both.stacked.persc$plots$`6`
+res.1.both.stacked.persc$plots$`7`
+res.1.both.stacked.persc$plots$`8`
+res.1.both.stacked.persc$plots$`9`
+res.1.both.stacked.persc$plots$`10`
+res.1.both.stacked.persc$plots$`11`
+res.1.both.stacked.persc$plots$`12`
+res.1.both.stacked.persc$plots$`13`
+res.1.both.stacked.persc$plots$`14`
+res.1.both.stacked.persc$plots$`15`
+res.1.both.stacked.persc$plots$`16`
+```
+
+None of the 16 SC ranks shows any suggestive difference (which would be a lack of foci on a major, continuous part of an SC, where the homology is lost).
+
+Male 2 (Fig. S7-S8):
+
+```{r, echo=FALSE}
+res.2.both.stacked.persc = plotFocusDistHistogram(total.df = virgatus.df.2,
+                                                  split.param = "number.of.points",
+                                                  marker = "MLH1",
+                                                  focus.n = 1:3,
+                                                  group.scs = as.list(seq_len(16)),
+                                                  dist.step = dist.step,
+                                                  stat.type = "percent",
+                                                  test.uniform = T, 
+                                                  plot.dir = plot.dir,
+                                                  plot.suffix = "_male2")
+
+res.2.both.stacked.persc$plots$`1`
+res.2.both.stacked.persc$plots$`2`
+res.2.both.stacked.persc$plots$`3`
+res.2.both.stacked.persc$plots$`4`
+res.2.both.stacked.persc$plots$`5`
+res.2.both.stacked.persc$plots$`6`
+res.2.both.stacked.persc$plots$`7`
+res.2.both.stacked.persc$plots$`8`
+res.2.both.stacked.persc$plots$`9`
+res.2.both.stacked.persc$plots$`10`
+res.2.both.stacked.persc$plots$`11`
+res.2.both.stacked.persc$plots$`12`
+res.2.both.stacked.persc$plots$`13`
+res.2.both.stacked.persc$plots$`14`
+res.2.both.stacked.persc$plots$`15`
+res.2.both.stacked.persc$plots$`16`
+```
+
+Similarly to male 1, male 2 has no suggestive differences between MLH1 profiles across individual SC ranks.
+
+## Analyze absolute distances between foci in pairs
+
+Male1 (Fig. 5F):
+
+```{r, echo=FALSE}
+min.number.of.points = 2
+abs.dist.bin.width = 1 # microns
+abs.dist.breaks.step = 2
+
+abs.dist.res.1 = plotDistBetweenFoci(virgatus.df.1,
+                                     min.number.of.points = min.number.of.points,
+                                     abs.dist.bin.width = abs.dist.bin.width, 
+                                     abs.dist.breaks.step = abs.dist.breaks.step)
+
+ggsave(file.path(plot.dir, "abs_dist_between_foci_male1.pdf"),
+       abs.dist.res.1$p,
+       width = 7,
+       height = 5)
+
+abs.dist.res.1$p
+```
+
+Info about the histogram for male 1:
+
+```{r, echo=FALSE}
+cat("SC ranks:", unique(sort(abs.dist.res.1$dist.df$chr.rank.order)), "\n")
+
+cat("Number of cells:", length(unique(abs.dist.res.1$dist.df$xlsx.name)), "\n")
+
+cat("Number of SCs:", 
+    abs.dist.res.1$dist.df %>% 
+      dplyr::select(xlsx.name, chr.rank.order) %>% 
+      dplyr::distinct() %>%
+      nrow(), "\n")
+
+cat("Number of foci:",
+    abs.dist.res.1$dist.df %>%
+      dplyr::select(xlsx.name, 
+                    chr.rank.order, 
+                    number.of.points) %>%
+      dplyr::distinct() %>%
+      dplyr::pull(number.of.points) %>%
+      sum(), "\n")
+
+cat("Mean distance between foci:",
+    mean(abs.dist.res.1$dist.df$inner.abs.dist), "microns\n")
+
+cat("Bin size:", abs.dist.bin.width, "micron(s)\n")
+
+cat("Min number of foci in a combination:", min.number.of.points, "\n")
+```
+
+Male2 (Fig. 5G):
+
+```{r, echo=FALSE}
+min.number.of.points = 2
+abs.dist.bin.width = 1 # microns
+abs.dist.breaks.step = 2
+
+abs.dist.res.2 = plotDistBetweenFoci(virgatus.df.2,
+                                     min.number.of.points = min.number.of.points,
+                                     abs.dist.bin.width = abs.dist.bin.width, 
+                                     abs.dist.breaks.step = abs.dist.breaks.step)
+
+ggsave(file.path(plot.dir, "abs_dist_between_foci_male2.pdf"),
+       abs.dist.res.2$p,
+       width = 8,
+       height = 5)
+
+abs.dist.res.2$p
+```
+
+Info about the histogram for male 2:
+
+```{r, echo=FALSE}
+cat("SC ranks:", unique(sort(abs.dist.res.2$dist.df$chr.rank.order)), "\n")
+
+cat("Number of cells:", length(unique(abs.dist.res.2$dist.df$xlsx.name)), "\n")
+
+cat("Number of SCs:", 
+    abs.dist.res.2$dist.df %>% 
+      dplyr::select(xlsx.name, chr.rank.order) %>% 
+      dplyr::distinct() %>%
+      nrow(), "\n")
+
+cat("Number of foci:",
+    abs.dist.res.2$dist.df %>%
+      dplyr::select(xlsx.name, 
+                    chr.rank.order, 
+                    number.of.points) %>%
+      dplyr::distinct() %>%
+      dplyr::pull(number.of.points) %>%
+      sum(), "\n")
+
+cat("Mean distance between foci:",
+    mean(abs.dist.res.2$dist.df$inner.abs.dist), "microns\n")
+
+cat("Bin size:", abs.dist.bin.width, "micron(s)\n")
+
+cat("Min number of foci in a combination:", min.number.of.points, "\n")
+```
+
+Importantly, both males demonstrate similar minimal distances between foci -- around 4 microns:
+
+```{r, echo=FALSE}
+min.dist.between.foci.1 = min(abs.dist.res.1$dist.df$inner.abs.dist)
+
+cat("The minimal distance between foci in pairs in male 1:",
+    min.dist.between.foci.1, "\n")
+
+min.dist.between.foci.2 = min(abs.dist.res.2$dist.df$inner.abs.dist)
+
+cat("The minimal distance between foci in pairs in male 2:",
+    min.dist.between.foci.2, "\n")
+```
+
+## Analyze relative distances between foci in pairs
+
+Without interference, the expected mean relative distance between crossovers is 1/3 (see Note S2). To quantify the strength of the interference between MLH1 foci in *N. virgatus*, we calculated the mean relative distance between foci in pairs in male 1 and male 2 and in a triplet in male 2:
+
+```{r, echo=FALSE}
+calc_interfocus_rel_dist_sc = function(df) {
+  
+  sc.df = data.frame("xlsx.name" = df$xlsx.name[1],
+                     "chr.rank.order" = df$chr.rank.order[1],
+                     "rel.inter.dist" = combn(length(df$rel.dist), 2,
+                                              function(x) {
+                                                return(abs(df$rel.dist[x[1]] - df$rel.dist[x[2]]))
+                                              }))
+  
+  return(sc.df)
+  
+}
+
+calc_interfocus_rel_dist = function(df) {
+  
+  interfocus.rel.dist.df = df %>%
+    dplyr::select(xlsx.name,
+                  chr.rank.order,
+                  number.of.points,
+                  rel.dist) %>%
+    filter(number.of.points >= 2) %>%
+    dplyr::select(-number.of.points) %>%
+    group_by(xlsx.name,
+             chr.rank.order) %>%
+    do(calc_interfocus_rel_dist_sc(.)) %>%
+    ungroup()
+  
+  return(interfocus.rel.dist.df)
+  
+}
+
+male1.relative.inter.dist.df = calc_interfocus_rel_dist(virgatus.df.1)
+
+male2.relative.inter.dist.df = calc_interfocus_rel_dist(virgatus.df.2)
+
+cat("Mean relative distance between foci in male 1:",
+    mean(male1.relative.inter.dist.df$rel.inter.dist), "\n")
+# 0.5267354
+
+cat("Mean relative distance between foci in male 2:",
+    mean(male2.relative.inter.dist.df$rel.inter.dist), "\n")
+# 0.6184936
+```
+
+Check if subsample means of relative interfocus distances are distributed normally for both males, in which case we will be able to apply the one-sample two-sided t-test to check if the means of these distances (across the full sets of distances) are significantly different from 1/3:
+
+```{r, echo=FALSE}
+make_subsample_means = function(rel.distances,
+                                subsample.size,
+                                n.samplings) {
+  
+  subsample.means = sapply(1:n.samplings,
+                           function(i) {
+                             dist.subsample = sample(rel.distances,
+                                                     subsample.size)
+                             return(mean(dist.subsample))
+                           })
+  
+  return(subsample.means)
+  
+}
+
+calc_number_of_subsamples = function(rel.distances,
+                                     prop.of.subsamples,
+                                     prop.of.distances) {
+  
+  dist.n = length(rel.distances)
+
+  subsample.n = round(prop.of.subsamples * factorial(dist.n) / 
+                        factorial(dist.n * prop.of.distances) / 
+                        factorial(dist.n * prop.of.distances))
+  
+  return(subsample.n)
+  
+}
+
+prop.of.subsamples.male1 = 0.05
+
+prop.of.distances.male1 = 0.5
+
+sampling.seed = 42
+
+set.seed(sampling.seed)
+
+male1.subsample.n = calc_number_of_subsamples(rel.distances = male1.relative.inter.dist.df$rel.inter.dist,
+                                              prop.of.subsamples = prop.of.subsamples.male1,
+                                              prop.of.distances = prop.of.distances.male1)
+
+male1.subsample.means = make_subsample_means(rel.distances = male1.relative.inter.dist.df$rel.inter.dist,
+                                             subsample.size = round(length(male1.relative.inter.dist.df$rel.inter.dist) * prop.of.distances.male1),
+                                             n.samplings = male1.subsample.n)
+
+cat("Number of subsamples for male 1: ", male1.subsample.n, "\n")
+# 2005830
+
+cat("Size of each subsample:", round(length(male1.relative.inter.dist.df$rel.inter.dist) * prop.of.distances.male1), "\n")
+# 14
+
+# For male 2, take the same number of subsamples of the same size as for male 1, 
+# because the number of focus pairs is much greater in male 2 than in male 1.
+
+set.seed(sampling.seed)
+
+male2.subsample.n = male1.subsample.n
+
+male2.subsample.means = make_subsample_means(rel.distances = male2.relative.inter.dist.df$rel.inter.dist,
+                                             # using parameters for male 1 here to make the two sets of subsamples comparable
+                                             subsample.size = round(length(male1.relative.inter.dist.df$rel.inter.dist) * prop.of.distances.male1),
+                                             n.samplings = male1.subsample.n)
+
+cat("Number of subsamples for male 2: ", male2.subsample.n, "\n")
+# 2005830
+
+cat("Size of each subsample:", round(length(male1.relative.inter.dist.df$rel.inter.dist) * prop.of.distances.male1), "\n")
+# 14
+
+hist(male1.subsample.means)
+
+pdf(file.path(plot.dir, "male1_subsample_mean_distribution.pdf"),
+    width = 5,
+    height = 5)
+hist(male1.subsample.means)
+dev.off()
+
+hist(male2.subsample.means)
+
+pdf(file.path(plot.dir, "male2_subsample_mean_distribution.pdf"),
+    width = 5,
+    height = 5)
+hist(male2.subsample.means)
+dev.off()
+```
+
+Therefore, subsample means are normally distributed for both males. This fact, in turn, allows us to apply the one-sample two-sided t-test to check if the means of the full sets of relative interfocus distances, per male, are significantly different from 1/3. In this way, we formally test the presence of interference between foci:
+
+```{r, echo=FALSE}
+# Test the equality of the mean relative distance in male 1 to 1/3
+male1.t.res = t.test(x = male1.relative.inter.dist.df$rel.inter.dist,
+                     mu = 1/3,
+                     alternative = "two.sided")
+
+male1.t.res
+# One Sample t-test
+# data:  male1.relative.inter.dist.df$rel.inter.dist
+# t = 6.8185, df = 27, p-value = 2.526e-07
+# alternative hypothesis: true mean is not equal to 0.3333333
+# 95 percent confidence interval:
+#  0.4685367 0.5849342
+# sample estimates:
+# mean of x 
+# 0.5267354
+```
+
+```{r, echo=FALSE}
+# Test the equality of the mean relative distance in male 2 to 1/3
+male2.t.res = t.test(x = male2.relative.inter.dist.df$rel.inter.dist,
+                     mu = 1/3,
+                     alternative = "two.sided")
+
+male2.t.res
+# One Sample t-test
+# data:  male2.relative.inter.dist.df$rel.inter.dist
+# t = 27.351, df = 112, p-value < 2.2e-16
+# alternative hypothesis: true mean is not equal to 0.3333333
+# 95 percent confidence interval:
+#  0.5978356 0.6391516
+# sample estimates:
+# mean of x 
+# 0.6184936
+```
+
+Both males show a significant difference of the mean relative distance from 1/3 (under a p-value cutoff of 0.05).
+
+Plot the data and the obtained confidence intervals (Fig. 5E):
+
+```{r, echo=FALSE}
+mean.strike.half.width = 0.2
+
+rel.dist.plot = data.frame(category = "expected",
+                           rel.inter.dist = 1/3) %>%
+  bind_rows(data.frame(category = "male1",
+                       rel.inter.dist = male1.relative.inter.dist.df$rel.inter.dist)) %>%
+  bind_rows(data.frame(category = "male2",
+                       rel.inter.dist = male2.relative.inter.dist.df$rel.inter.dist)) %>%
+  mutate(category = factor(category, levels = c("expected", "male1", "male2"))) %>%
+  ggplot(aes(x = category,
+             y = rel.inter.dist,
+             colour = category)) + 
+    geom_jitter(width = mean.strike.half.width,
+                alpha = 0.8) +
+    scale_colour_manual(values = c("red", "green", "purple")) + 
+    geom_segment(data = data.frame(x = 2 - mean.strike.half.width,
+                                   xend = 2 + mean.strike.half.width,
+                                   y = mean(male1.relative.inter.dist.df$rel.inter.dist),
+                                   yend = mean(male1.relative.inter.dist.df$rel.inter.dist)),
+                 aes(x = x, 
+                     xend = xend,
+                     y = y,
+                     yend = yend),
+                 colour = "black",
+                 size = 1) + 
+    geom_segment(data = data.frame(x = 3 - mean.strike.half.width,
+                                   xend = 3 + mean.strike.half.width,
+                                   y = mean(male2.relative.inter.dist.df$rel.inter.dist),
+                                   yend = mean(male2.relative.inter.dist.df$rel.inter.dist)),
+                 aes(x = x, 
+                     xend = xend,
+                     y = y,
+                     yend = yend),
+                 colour = "black",
+                 size = 1) + 
+    geom_rect(data = data.frame(category = c("expected", "male1", "male2"),
+                                rel.inter.dist = c(0, 0, 0),
+                                xmin = c(1 - mean.strike.half.width,
+                                         2 - mean.strike.half.width,
+                                         3 - mean.strike.half.width),
+                                xmax = c(1 + mean.strike.half.width,
+                                         2 + mean.strike.half.width,
+                                         3 + mean.strike.half.width),
+                                ymin = c(1/3,
+                                         male1.t.res$conf.int[1],
+                                         male2.t.res$conf.int[1]),
+                                ymax = c(1/3,
+                                         male1.t.res$conf.int[2],
+                                         male2.t.res$conf.int[2])),
+              aes(xmin = xmin, 
+                  xmax = xmax,
+                  ymin = ymin,
+                  ymax = ymax),
+              fill = "lightgrey",
+              colour = "lightgrey",
+              alpha = 0.5) +
+    expand_limits(y = 0) +
+    theme_classic()
+
+rel.dist.plot
+
+ggsave(file.path(plot.dir, "relative_interfocus_dist_comparison.pdf"),
+       rel.dist.plot,
+       width = 4,
+       height = 3)
+```
+
+Because the two confidence intervals do not intersect:
+
+```{r, echo=FALSE}
+cat("Upper boundary of the male 1 confidence interval:", 
+    male1.t.res$conf.int[2], "\n")
+# 0.5849342
+cat("Lower boundary of the male 2 confidence interval:", 
+    male2.t.res$conf.int[1], "\n")
+# 0.5978356
+```
+
+the difference between the male 1 mean and the male 2 mean is also significant (at the level of the p-value cutoff of 0.05). It means that the interference in male 2 is stronger, as it has significantly longer SCs. Indeed, if its SCs were significantly shorter, then the *greater* mean relative distance in male 2 could be due to the *same* characteristic physical distance.
+
+Obtain the p-value of the corresponding two-sample two-sided t-test:
+
+```{r, echo=FALSE}
+male12.t.res = t.test(x = male1.relative.inter.dist.df$rel.inter.dist, 
+                      y = male2.relative.inter.dist.df$rel.inter.dist, 
+                      alternative = "two.sided")
+
+male12.t.res
+
+# Welch Two Sample t-test
+# data:  male1.relative.inter.dist.df$rel.inter.dist and male2.relative.inter.dist.df$rel.inter.dist
+# t = -3.0364, df = 34.637, p-value = 0.004527
+# alternative hypothesis: true difference in means is not equal to 0
+# 95 percent confidence interval:
+#  -0.15313066 -0.03038567
+# sample estimates:
+# mean of x mean of y 
+# 0.5267354 0.6184936
+```
+
+Adjust the three p-values for multiple comparisons, using the Bonferroni correction method:
+
+```{r, echo=FALSE}
+p.adjust(c(male1.t.res$p.value,
+           male2.t.res$p.value,
+           male12.t.res$p.value),
+         method = "bonferroni")
+```
+
+## Test the difference in absolute SC lengths
+
+The greater minimal and average distances between foci in male 2 could be due to an overall greater length of male 2 SCs. To test this hypothesis, we compared absolute SC lengths in male 1 and male 2. We used Student's t test, deeming the samples of SC lengths large enough (>100 data points for each SC rank in each of the two males) to assume the normality of the sample means based on the Central Limit Theorem:
+
+```{r, echo=FALSE}
+raw.p.cutoff = 0.05
+adj.p.cutoff = 0.1
+
+total.df = virgatus.df.1 %>%
+  dplyr::mutate(male.id = "male1") %>%
+  dplyr::bind_rows(virgatus.df.2 %>%
+                     dplyr::mutate(male.id = "male2")) %>%
+  dplyr::select(xlsx.name,
+                chr.rank.order,
+                chr.length,
+                male.id) %>%
+  dplyr::distinct() %>%
+  dplyr::group_by(male.id,
+                  chr.rank.order) %>%
+  dplyr::mutate(chr.length.sd = sd(chr.length)) %>%
+  dplyr::ungroup()
+
+male1.sd.df = total.df %>%
+  dplyr::filter(male.id == "male1") %>%
+  dplyr::select(male.id,
+                chr.rank.order,
+                chr.length.sd) %>%
+  dplyr::distinct()
+
+male2.sd.df = total.df %>%
+  dplyr::filter(male.id == "male2") %>%
+  dplyr::select(male.id,
+                chr.rank.order,
+                chr.length.sd) %>%
+  dplyr::distinct()
+
+abs.sc.lengths.test.df = bind_rows(lapply(1:16,
+                                          
+                                          function(r) {
+                                            
+                                            male1.sc.lengths = total.df %>%
+                                              dplyr::filter(chr.rank.order == r) %>%
+                                              dplyr::filter(male.id == "male1") %>%
+                                              dplyr::pull(chr.length)
+                                            
+                                            male2.sc.lengths = total.df %>%
+                                              dplyr::filter(chr.rank.order == r) %>%
+                                              dplyr::filter(male.id == "male2") %>%
+                                              dplyr::pull(chr.length)
+                                            
+                                            res.htest = t.test(x = male1.sc.lengths,
+                                                               y = male2.sc.lengths,
+                                                               alternative = "two.sided",
+                                                               mu = 0,
+                                                               paired = F,
+                                                               var.equal = F,
+                                                               conf.level = 1 - raw.p.cutoff)
+                                            
+                                            res.df = data.frame(sc.rank = r,
+                                                                t.statistic = res.htest$statistic,
+                                                                t.parameter = res.htest$parameter,
+                                                                t.p.value = res.htest$p.value,
+                                                                t.conf.int.min = res.htest$conf.int[1],
+                                                                t.conf.int.max = res.htest$conf.int[2],
+                                                                t.est.mean.male1 = res.htest$estimate[1],
+                                                                t.est.mean.male2 = res.htest$estimate[2],
+                                                                diff.mean2.minus.mean1 = res.htest$estimate[2] - res.htest$estimate[1],
+                                                                t.alternative = res.htest$alternative,
+                                                                t.method = res.htest$method)
+                                            
+                                            rownames(res.df) = NULL
+                                            
+                                            return(res.df)
+                                            
+                                          }))
+
+abs.sc.lengths.test.df %<>%
+  dplyr::mutate(t.pvalue.adj = p.adjust(t.p.value, method = "BH")) %>%
+  dplyr::mutate(fdr = adj.p.cutoff) %>%
+  dplyr::mutate(significant = (t.pvalue.adj < adj.p.cutoff)) %>%
+  dplyr::left_join(male1.sd.df,
+                   by = c("sc.rank" = "chr.rank.order")) %>%
+  dplyr::rename(chr.length.sd.male1 = chr.length.sd) %>%
+  dplyr::left_join(male2.sd.df,
+                   by = c("sc.rank" = "chr.rank.order")) %>%
+  dplyr::rename(chr.length.sd.male2 = chr.length.sd)
+
+abs.sc.lengths.test.print = abs.sc.lengths.test.df %>%
+  dplyr::select(sc.rank,
+                t.est.mean.male1,
+                chr.length.sd.male1,
+                t.est.mean.male2,
+                chr.length.sd.male2,
+                diff.mean2.minus.mean1,
+                t.pvalue.adj,
+                significant)
+
+# Table S5
+write.table(abs.sc.lengths.test.df,
+            file = file.path(results.dir, "sc_abs_length_test_table_BH.tsv"),
+            sep = "\t",
+            quote = F,
+            row.names = F,
+            col.names = T)
+
+abs.sc.lengths.test.print
+```
+
+Average absolute SC lengths are significantly different (FDR = 10%) for all SC ranks, except for SC16. Additionally, for all SC ranks (including SC16), the average absolute SC length in male 2 is greater than the average absolute SC length in male 1 for the same SC rank. Therefore, the greater minimal and mean distances between foci in male 2 may indeed be due to a greater SC spread in male 2.
+
+Plot the distributions of absolute SC lengths with their average values in both males (Fig. 2A):
+
+```{r, echo=FALSE}
+avg.abs.length.df = data.frame(chr.rank.order = rep(abs.sc.lengths.test.df$sc.rank, 2),
+                               avg.chr.length = c(abs.sc.lengths.test.df$t.est.mean.male1,
+                                                  abs.sc.lengths.test.df$t.est.mean.male2),
+                               male.id = c(rep("male1", 16), 
+                                           rep("male2", 16))) %>%
+  dplyr::mutate(chr.rank.order = as.character(chr.rank.order)) %>%
+  dplyr::mutate(chr.rank.order = factor(chr.rank.order, levels = as.character(1:16)))
+
+abs.sc.length.distrib.plot = total.df %>%
+  dplyr::mutate(chr.rank.order = as.character(chr.rank.order)) %>%
+  dplyr::mutate(chr.rank.order = factor(chr.rank.order, levels = as.character(1:16))) %>%
+  dplyr::mutate(male.id = factor(male.id, levels = c("male1", "male2"))) %>%
+  dplyr::left_join(avg.abs.length.df,
+                   by = c("chr.rank.order" = "chr.rank.order",
+                          "male.id" = "male.id")) %>%
+  ggplot(aes(x = chr.rank.order,
+             y = chr.length,
+             group = male.id)) +
+    geom_jitter(aes(colour = male.id),
+                position = position_jitterdodge(dodge.width = 1),
+                size = 0.5) +
+    scale_colour_manual(values = c("black", "grey")) +
+    geom_point(aes(x = chr.rank.order,
+                   y = avg.chr.length),
+               colour = "red", 
+               size = 2,
+               position = position_dodge(width = 1)) +
+    scale_y_continuous(expand = c(0,0),
+                       limits = c(0, max(total.df$chr.length) + 2),
+                       breaks = pretty_breaks(n = 5)) + 
+    labs(x = "SC rank",
+         y = paste0("Absolute length ",
+                    "(", "\U00B5", "m)"),
+         colour = "Male ID") +
+    theme_classic()
+
+ggsave(file.path(plot.dir, "absolute_sc_length_distributions.pdf"),
+       abs.sc.length.distrib.plot,
+       width = 7,
+       height = 5)
+
+abs.sc.length.distrib.plot
+```
+
+Calculate the mean and standard deviation of the total absolute SC length per cell per male:
+
+```{r, echo=FALSE}
+sum.length.df = virgatus.df.1 %>%
+  dplyr::mutate(male.id = "male1") %>%
+  dplyr::bind_rows(virgatus.df.2 %>%
+                     dplyr::mutate(male.id = "male2")) %>%
+  dplyr::select(xlsx.name,
+                chr.rank.order,
+                chr.length,
+                male.id) %>%
+  dplyr::distinct() %>%
+  dplyr::group_by(male.id,
+                  xlsx.name) %>%
+  dplyr::mutate(sum.length = sum(chr.length)) %>%
+  dplyr::ungroup() %>%
+  dplyr::select(male.id,
+                xlsx.name,
+                sum.length) %>%
+  distinct()
+
+cat("The mean total absolute SC length in male 1:",
+    sum.length.df %>% 
+      filter(male.id == "male1") %>%
+      pull(sum.length) %>%
+      mean(),
+    "\n")
+# 174.8111
+
+cat("The standard deviation of the total absolute SC length in male 1:",
+    sum.length.df %>% 
+      filter(male.id == "male1") %>%
+      pull(sum.length) %>%
+      sd(),
+    "\n")
+# 19.12588
+
+cat("The mean total absolute SC length in male 2:",
+    sum.length.df %>% 
+      filter(male.id == "male2") %>%
+      pull(sum.length) %>%
+      mean(),
+    "\n")
+# 196.4042
+
+cat("The standard deviation of the total absolute SC length in male 2:",
+    sum.length.df %>% 
+      filter(male.id == "male2") %>%
+      pull(sum.length) %>%
+      sd(),
+    "\n")
+# 23.18944
+```
+
+## Calculate minimal absolute distances between a focus and the centromere or telomere per SC
+
+Calculate and analyse the minimal distances from a focus to the centromere and telomere in each SC, per male.
+
+1) Calculate the minimal distance between the centromere and a single focus for each SC rank for both males (Fig. 3D):
+
+```{r, echo=F}
+# helper functions
+calc.min.dist.from.cen.df = function(n.of.foci) {
+  
+  min.dist.from.cen.df = virgatus.df.1 %>%
+    dplyr::mutate(male.id = "male1") %>%
+    dplyr::bind_rows(virgatus.df.2 %>%
+                       dplyr::mutate(male.id = "male2")) %>%
+    dplyr::filter(number.of.points == n.of.foci) %>%
+    dplyr::select(male.id,
+                  chr.rank.order,
+                  dist.from.cen) %>%
+    dplyr::group_by(male.id,
+                    chr.rank.order) %>%
+    dplyr::mutate(min.dist.from.cen = min(dist.from.cen)) %>%
+    dplyr::ungroup() %>%
+    dplyr::select(-dist.from.cen) %>%
+    dplyr::distinct() %>%
+    dplyr::group_by(chr.rank.order) %>%
+    dplyr::mutate(min.min.dist = min(min.dist.from.cen),
+                  max.min.dist = max(min.dist.from.cen)) %>%
+    dplyr::ungroup() %>%
+    dplyr::mutate(chr.rank.order = as.character(chr.rank.order)) %>%
+    dplyr::mutate(chr.rank.order = factor(chr.rank.order, levels = as.character(1:16))) %>%
+    dplyr::mutate(male.id = factor(male.id, levels = c("male1", "male2")))
+  
+  return(min.dist.from.cen.df)
+}
+
+make.min.dist.from.cen.plot = function(df) {
+  
+  min.dist.from.cen.plot = df %>%
+    ggplot(aes(x = chr.rank.order,
+               y = min.dist.from.cen,
+               group = male.id)) +
+    geom_linerange(aes(x = chr.rank.order,
+                       ymin = min.min.dist,
+                       ymax = max.min.dist),
+                   colour = "grey") + 
+    geom_point(aes(colour = male.id),
+               size = 2) +
+    geom_smooth(aes(colour = male.id),
+                method = "loess",
+                formula = y ~ x,
+                se = F) + 
+    scale_colour_manual(values = c("red", "black")) +
+    scale_y_continuous(expand = c(0,0),
+                       limits = c(0, max(df$min.dist.from.cen) + 0.1)) +
+    labs(x = "SC rank",
+         y = paste0("Absolute min distance from centromere ",
+                    "(", "\U00B5", "m)"),
+         colour = "Male ID") +
+    theme_classic() 
+  
+  return(min.dist.from.cen.plot)
+  
+}
+
+min.dist.from.cen.df = calc.min.dist.from.cen.df(n.of.foci = 1)
+
+min.dist.from.cen.plot = make.min.dist.from.cen.plot(min.dist.from.cen.df)
+
+ggsave(file.path(plot.dir, "min_dist_from_cen_plot_single_foci.pdf"),
+       min.dist.from.cen.plot,
+       width = 5,
+       height = 5)
+
+min.dist.from.cen.plot
+```
+
+The minimal distances from a single focus to the centromere (Table S10):
+
+```{r, echo=F}
+min.dist.to.print = min.dist.from.cen.df %>%
+  dplyr::select(-min.min.dist,
+                -max.min.dist) %>%
+  dplyr::arrange(chr.rank.order,
+                 male.id)
+
+write.table(min.dist.to.print,
+            file.path(results.dir, "min_dist_from_cen_df.tsv"),
+            col.names = T,
+            row.names = F,
+            sep = "\t",
+            quote = F)
+
+min.dist.to.print
+```
+
+Calculate the Spearman correlation coefficients between SC ranks and the minimal distances:
+
+Male 1:
+
+```{r, echo=F}
+cor(min.dist.to.print %>%
+      dplyr::filter(male.id == "male1") %>%
+      dplyr::pull(min.dist.from.cen),
+    1:16,
+    method = "spearman")
+# -0.6411765
+```
+
+Male 2:
+
+```{r, echo=F}
+cor(min.dist.to.print %>%
+      dplyr::filter(male.id == "male2") %>%
+      dplyr::pull(min.dist.from.cen),
+    1:16,
+    method = "spearman")
+# -0.7676471
+```
+
+The number of single foci, per SC rank, on which the calculation of the minimal distance to the centromere is based (it equals the number of cells):
+
+```{r, echo=F}
+n.cells.male1 = virgatus.df.1 %>%
+  dplyr::filter(number.of.points == 1) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+n.cells.male2 = virgatus.df.2 %>%
+  dplyr::filter(number.of.points == 1) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+cat("Male 1:", n.cells.male1, "\n")
+# 106
+
+cat("Male 2:", n.cells.male2, "\n")
+# 113
+```
+
+The minimal distance from the centromere to a single focus ranges from 0.59 to 1.54 microns for male 1 and from 0.23 to 1.86 in male 2. In 8 SCs, the minimal distance to the centromere is greater in male 1, while in the other 8 SCs it is greater in male 2. The minimal distances in either male decrease (non-monotonously) with the increasing SC rank, as the negative Spearman correlation coefficients show. This negative correlation suggests that the size of the centromere and/or unmeasured short arm, overall, decreases with the decrease of the SC length. Also, the sharp increase in the minimal distances from SC8 to SC11 in both males is quite interesting and suggests a local increase in the centromere or short arm size despite the overall decreasing SC length. Finally, there is no clear trend in the difference between the minimal distances in the two males.
+
+Calculate the same distances for proximal foci in focus pairs in SC1-7 (as male 1 has no SCs with two foci within ranks 8-16):
+
+```{r, echo=F}
+min.dist.from.cen.df.2 = calc.min.dist.from.cen.df(n.of.foci = 2)
+
+min.dist.from.cen.plot.2 = make.min.dist.from.cen.plot(min.dist.from.cen.df.2 %>%
+                                                         dplyr::filter(chr.rank.order %in% 1:7))
+
+ggsave(file.path(plot.dir, "min_dist_from_cen_plot_proximal_foci_SC1-7.pdf"),
+       min.dist.from.cen.plot.2,
+       width = 5,
+       height = 5)
+
+min.dist.from.cen.plot.2
+```
+
+The minimal distances from a proximal focus to the centromere are:
+
+```{r, echo=F}
+min.dist.to.print.2 = min.dist.from.cen.df.2 %>%
+  dplyr::filter(chr.rank.order %in% 1:7) %>%
+  dplyr::select(-min.min.dist,
+                -max.min.dist) %>%
+  dplyr::arrange(chr.rank.order,
+                 male.id)
+
+write.table(min.dist.to.print.2,
+            file.path(results.dir, "min_dist_from_cen_df_proximal.tsv"),
+            col.names = T,
+            row.names = F,
+            sep = "\t",
+            quote = F)
+
+min.dist.to.print.2
+```
+
+Calculate the Spearman correlation coefficients between SC ranks and the minimal distances:
+
+Male 1:
+
+```{r, echo=F}
+cor(min.dist.to.print.2 %>%
+      dplyr::filter(male.id == "male1") %>%
+      dplyr::pull(min.dist.from.cen),
+    1:7,
+    method = "spearman")
+# 0.5357143
+```
+
+Male 2:
+
+```{r, echo=F}
+cor(min.dist.to.print.2 %>%
+      dplyr::filter(male.id == "male2") %>%
+      dplyr::pull(min.dist.from.cen),
+    1:7,
+    method = "spearman")
+# -0.5714286
+```
+
+The number of proximal foci, per SC rank, on which the calculation of the minimal distance to the centromere is based (it equals the number of cells):
+
+```{r, echo=F}
+n.cells.male1.2 = virgatus.df.1 %>%
+  dplyr::filter(number.of.points == 2) %>%
+  dplyr::filter(chr.rank.order %in% 1:7) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+n.cells.male2.2 = virgatus.df.2 %>%
+  dplyr::filter(number.of.points == 2) %>%
+  dplyr::filter(chr.rank.order %in% 1:7) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+cat("Male 1:", n.cells.male1.2, "\n")
+# 25
+
+cat("Male 2:", n.cells.male2.2, "\n")
+# 60
+```
+
+We have too few proximal foci from male 1 to draw conclusions from its minimal distances that change chaotically with the increase in SC rank. For male 2, the minimal distances to proximal foci are much more stable and show a decrease with the SC rank (Spearman correlation coefficient equals -0.57). This observation is in line with the decrease of the minimal distance between the centromere and single foci for male 2 that we showed above. However, the correlation for proximal foci in focus pairs is much weaker than the correlation for single foci (Spearman correlation coefficient equals -0.76), which may be due to interference between foci. Indeed, in the presence of interference, the position of the proximal focus would depend on this additional factor and, therefore, less so on the pericentromeric repulsion.
+
+2) Calculate the minimal distance between the telomere and a single focus for each SC rank for both males (Fig. 3E):
+
+```{r, echo=F}
+calc.min.dist.from.tel.df = function(n.of.foci) {
+  
+  min.dist.from.tel.df = virgatus.df.1 %>%
+    dplyr::mutate(male.id = "male1") %>%
+    dplyr::bind_rows(virgatus.df.2 %>%
+                       dplyr::mutate(male.id = "male2")) %>%
+    dplyr::filter(number.of.points == n.of.foci) %>%    
+    dplyr::select(male.id,
+                  chr.rank.order,
+                  chr.length,
+                  dist.from.cen) %>%
+    dplyr::group_by(male.id,
+                    chr.rank.order) %>%
+    dplyr::mutate(min.dist.from.tel = min(chr.length - dist.from.cen)) %>%
+    dplyr::ungroup() %>%
+    dplyr::select(-chr.length,
+                  -dist.from.cen) %>%
+    dplyr::distinct() %>%
+    dplyr::group_by(chr.rank.order) %>%
+    dplyr::mutate(min.min.dist = min(min.dist.from.tel),
+                  max.min.dist = max(min.dist.from.tel)) %>%
+    dplyr::ungroup() %>%
+    dplyr::mutate(chr.rank.order = as.character(chr.rank.order)) %>%
+    dplyr::mutate(chr.rank.order = factor(chr.rank.order, levels = as.character(1:16))) %>%
+    dplyr::mutate(male.id = factor(male.id, levels = c("male1", "male2")))
+  
+  return(min.dist.from.tel.df)
+  
+}
+
+make.min.dist.from.tel.plot = function(df) {
+  
+  min.dist.from.tel.plot = df %>%
+    ggplot(aes(x = chr.rank.order,
+               y = min.dist.from.tel,
+               group = male.id)) +
+    geom_linerange(aes(x = chr.rank.order,
+                       ymin = min.min.dist,
+                       ymax = max.min.dist),
+                   colour = "grey") + 
+    geom_point(aes(colour = male.id),
+               size = 2) +
+    geom_smooth(aes(colour = male.id),
+                method = "loess",
+                formula = y ~ x,
+                se = F) + 
+    scale_colour_manual(values = c("red", "black")) +
+    scale_y_continuous(expand = c(0,0),
+                       limits = c(0, max(df$min.dist.from.tel) + 0.1)) +
+    labs(x = "SC rank",
+         y = paste0("Absolute min distance from telomere ",
+                    "(", "\U00B5", "m)"),
+         colour = "Male ID") +
+    theme_classic()  
+  
+  return(min.dist.from.tel.plot)
+  
+}
+
+min.dist.from.tel.df = calc.min.dist.from.tel.df(n.of.foci = 1)
+
+min.dist.from.tel.plot = make.min.dist.from.tel.plot(min.dist.from.tel.df)
+
+ggsave(file.path(plot.dir, "min_dist_from_tel_plot_single_foci.pdf"),
+       min.dist.from.tel.plot,
+       width = 5,
+       height = 5)
+
+min.dist.from.tel.plot
+```
+
+The minimal distances from a single focus to the telomere are (Table S11):
+
+```{r, echo=F}
+min.dist.to.print.tel = min.dist.from.tel.df %>%
+  dplyr::select(-min.min.dist,
+                -max.min.dist) %>%
+  dplyr::arrange(chr.rank.order,
+                 male.id)
+
+write.table(min.dist.to.print.tel,
+            file.path(results.dir, "min_dist_from_tel_df_single_foci.tsv"),
+            col.names = T,
+            row.names = F,
+            sep = "\t",
+            quote = F)
+
+min.dist.to.print.tel
+```
+
+Calculate the Spearman correlation coefficients between SC ranks and the minimal distances:
+
+Male 1:
+
+```{r, echo=F}
+cor(min.dist.to.print.tel %>%
+      dplyr::filter(male.id == "male1") %>%
+      dplyr::pull(min.dist.from.tel),
+    1:16,
+    method = "spearman")
+# -0.6323529
+```
+
+Male 2:
+
+```{r, echo=F}
+cor(min.dist.to.print.tel %>%
+      dplyr::filter(male.id == "male2") %>%
+      dplyr::pull(min.dist.from.tel),
+    1:16,
+    method = "spearman")
+# -0.5441176
+```
+
+The number of single foci, per SC rank, on which the calculation of the minimal distance to the telomere is based:
+
+```{r, echo=F}
+n.cells.male1 = virgatus.df.1 %>%
+  dplyr::filter(number.of.points == 1) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+n.cells.male2 = virgatus.df.2 %>%
+  dplyr::filter(number.of.points == 1) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+cat("Male 1:", n.cells.male1, "\n")
+# 106
+
+cat("Male 2:", n.cells.male2, "\n")
+# 113
+```
+
+The minimal distance from the telomere to a single focus ranges from 0.36 to 1.49 microns for male 1 and from 0.23 to 1.42 in male 2. In 11 SCs, the minimal distance to the telomere is greater in male 1, while in the other 5 SCs it is greater in male 2. 
+
+Test the significance of this difference: define the observed probability of "success" (a distance in a particular SC rank being greater in male 2) as 5/16 and the expected probability of "success" as 0.5 (no difference between males):
+
+```{r, echo=FALSE}
+prop.test(x = 5, 
+          n = 16, 
+          alternative = "two.sided",
+          correct = F)
+```
+
+The difference between males is non-significant. 
+
+The minimal distance to the telomere in male 1 decreases, although non-monotonously, with the increasing SC rank, as the respective negative Spearman correlation coefficient shows. This negative correlation suggests that the size of the telomere, overall, decreases with the decrease of the SC length in male 1. In male 2, the correlation coefficient is also negative, but the decrease of the distance is considerably non-monotonous, suggesting a much weaker connection between the telomere size and the SC length.
+
+Calculate the minimal distance between the telomere and the distal focus for each SC with two foci for both males:
+
+```{r, echo=F}
+min.dist.from.tel.df.2 = calc.min.dist.from.tel.df(n.of.foci = 2)
+
+min.dist.from.tel.plot.2 = make.min.dist.from.tel.plot(min.dist.from.tel.df.2 %>%
+                                                         dplyr::filter(chr.rank.order %in% 1:7))
+
+ggsave(file.path(plot.dir, "min_dist_from_tel_plot_distal_foci_SC1-7.pdf"),
+       min.dist.from.tel.plot.2,
+       width = 5,
+       height = 5)
+
+min.dist.from.tel.plot.2
+```
+
+The minimal distances from a distal focus to the telomere are:
+
+```{r, echo=F}
+min.dist.to.print.tel.2 = min.dist.from.tel.df.2 %>%
+  dplyr::select(-min.min.dist,
+                -max.min.dist) %>%
+  dplyr::arrange(chr.rank.order,
+                 male.id)
+
+write.table(min.dist.to.print.tel.2,
+            file.path(results.dir, "min_dist_from_tel_df_double_foci.tsv"),
+            col.names = T,
+            row.names = F,
+            sep = "\t",
+            quote = F)
+
+min.dist.to.print.tel.2
+```
+
+Calculate the Spearman correlation coefficients between SC ranks and the minimal distances:
+
+Male 1:
+
+```{r, echo=F}
+cor(min.dist.to.print.tel.2 %>%
+      dplyr::filter(male.id == "male1") %>%
+      dplyr::filter(chr.rank.order %in% 1:7) %>%
+      dplyr::pull(min.dist.from.tel),
+    1:7,
+    method = "spearman")
+# -0.2857143
+```
+
+Male 2:
+
+```{r, echo=F}
+cor(min.dist.to.print.tel.2 %>%
+      dplyr::filter(male.id == "male2") %>%
+      dplyr::filter(chr.rank.order %in% 1:7) %>%
+      dplyr::pull(min.dist.from.tel),
+    1:7,
+    method = "spearman")
+# 0.4642857
+```
+
+The number of single foci, per SC rank, on which the calculation of the minimal distance to the telomere is based:
+
+```{r, echo=F}
+n.cells.male1.2 = virgatus.df.1 %>%
+  dplyr::filter(number.of.points == 2) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+n.cells.male2.2 = virgatus.df.2 %>%
+  dplyr::filter(number.of.points == 2) %>%
+  dplyr::pull(xlsx.name) %>%
+  unique() %>%
+  length()
+
+cat("Male 1:", n.cells.male1.2, "\n")
+# 25
+
+cat("Male 2:", n.cells.male2.2, "\n")
+# 65
+```
+
+The way the two trends, for male 1 and male 2, are related is likely due to a much higher number of measurements for male 2. Indeed, the higher the number of measurements, the lower the minimal distance that could be reached. In line with this observation, in 5 out of 7 SC ranks, minimal distances in male 2 are lower than in male 1. Additionally, the minimal distance in SC7 of male 2 is considerably higher than in SC1-6 of the same individual, which correlates with a sharp decrease in the number of SCs with two foci (that is, the number of measurements) from SC6 to SC7 in male 2. 
+
+Of note, the patterns demonstrated by the minimal distances from the centromere to proximal foci in focus pairs (see above) cannot be explained in the same way (in four SC ranks, the minimal distance in male 2 is greater than in male 1, and in the other three SC ranks the relationship is opposite). This observation suggests a stronger MLH1 binding suppression by the centromere than by the telomere. Indeed, in this case the minimal distance to the centromere could be much less dependent on the number of measurements than the minimal distance to the telomere.
+
+## Analyze the triplet of foci in male 2
+
+Make, to the scale, a basic schematic of the triplet of MLH1 foci that we observed in an SC3 from male 2 (Fig. 6C):
+
+```{r, echo=FALSE}
+triple.focus.plot = virgatus.df.2 %>%
+  dplyr::filter(number.of.points == 3) %>%
+  dplyr::select(rel.dist) %>%
+  dplyr::mutate(y = 0) %>%
+  ggplot(aes(x = rel.dist,
+             y = y)) +
+    geom_line(data = data.frame(rel.dist = c(0, 1),
+                                y = 0)) +
+    geom_point(size = 2,
+               colour = colours_set1_corrected[3]) + 
+    geom_text(aes(label = round(rel.dist, 3)),
+              nudge_y = -1) + 
+    geom_point(data = data.frame(rel.dist = 0,
+                                 y = 0),
+               aes(x = rel.dist,
+                   y = y),
+               size = 4,
+               colour = "blue") + 
+    scale_x_continuous(limits = c(0, 1)) +
+    theme_void()
+
+ggsave(file.path(plot.dir, "male2_triple_focus_schematic.pdf"),
+       triple.focus.plot)
+
+triple.focus.plot
+```
+
+Check how many male 2 SCs are longer than the SC3 with the focus triplet (Fig. 6D):
+
+```{r, echo=FALSE}
+triple.focus.df = virgatus.df.2 %>%
+  dplyr::filter(number.of.points == 3) %>%
+  dplyr::select(xlsx.name,
+                chr.rank.order) %>%
+  dplyr::distinct()
+
+triple.focus.rank.df = virgatus.df.2 %>%
+  dplyr::select(xlsx.name,
+                chr.rank.order,
+                chr.length) %>%
+  dplyr::distinct() %>%
+  dplyr::arrange(-chr.length) %>%
+  tibble::rownames_to_column(var = "length.rank") %>%
+  dplyr::mutate(length.rank = as.integer(length.rank)) %>%
+  dplyr::mutate(has.triple = (xlsx.name == triple.focus.df$xlsx.name &
+                              chr.rank.order == triple.focus.df$chr.rank.order))
+
+triple.focus.rank = triple.focus.rank.df %>%
+  filter(has.triple) %>%
+  pull(length.rank)
+
+abs.sc.lengths.rank.plot = triple.focus.rank.df %>%
+  ggplot(aes(x = length.rank,
+             y = chr.length)) +
+    geom_point(size = 0.5) + 
+    geom_vline(xintercept = triple.focus.rank,
+               colour = "grey",
+               linetype = "dashed") +
+    geom_point(data = triple.focus.rank.df %>%
+                 filter(has.triple),
+               aes(x = length.rank,
+                   y = chr.length),
+               colour = "red",
+               size = 2) +
+    scale_x_continuous(expand = c(0, 0),
+                       limits = c(0, max(triple.focus.rank.df$length.rank) + 5),
+                       breaks = c(0, triple.focus.rank, 500, 1000, 1500)) +
+    labs(x = "SC number by absolute length",
+         y = paste0("Absolute SC length ",
+                    "(", "\U00B5", "m)")) + 
+    theme_classic()
+
+ggsave(file.path(plot.dir, "absolute_sc_lengths_ranked.pdf"),
+       abs.sc.lengths.rank.plot)
+
+abs.sc.lengths.rank.plot
+```
+
+The SC with the triplet of foci is only the 259th longest, so there must be other factors, than the SC length, that make triplets so rare in *N. virgatus*.
+
+## Analyze positions of focus pairs along SCs
+
+Plot heatmaps of positions of foci in pairs in relative distance bins along the SC.
+
+Set heatmap constants for both males:
+
+```{r, echo=FALSE}
+dist.step.hm = 0.05 # 5% of the relative SC length
+```
+
+Plot the heatmaps for male 1 (Fig. S4A-B):
+
+```{r, echo=FALSE}
+plot.name.male1 = "male1_double_focus_heatmap.pdf"
+
+male1.sc.groups = list(1:4, 5:7)
+
+male1.plot.width = 13
+
+male1.plot.height = 6
+
+male1.total.df = virgatus.df.1 %>%
+  dplyr::mutate(sc.group = ifelse(chr.rank.order %in% male1.sc.groups[[1]], "1-4", 
+                                  ifelse(chr.rank.order %in% male1.sc.groups[[2]], "5-7",
+                                         NA))) %>%
+  dplyr::filter(!is.na(sc.group)) %>%
+  dplyr::mutate(sc.group = factor(sc.group, levels = c("1-4", "5-7")))
+
+male1.hm.res = plotDoubleFocusPositionHeatmap(total.df = male1.total.df,
+                                              dist.step.hm = dist.step.hm)
+
+ggsave(file.path(plot.dir, plot.name.male1),
+       male1.hm.res$plot,
+       width = male1.plot.width,
+       height = male1.plot.height)
+
+male1.hm.res$plot
+```
+
+Prepare a function to count cells with at least one SC with a given number of foci:
+
+```{r, echo=FALSE}
+count.cells.with.ns = function(male.total.df, 
+                               n) {
+  
+  count.df = male.total.df %>%
+    dplyr::select(xlsx.name,
+                  chr.rank.order,
+                  number.of.points,
+                  sc.group) %>%
+    distinct() %>%
+    filter(number.of.points == n) %>%
+    dplyr::select(-number.of.points) %>%
+    group_by(sc.group) %>%
+    mutate(number.of.cells = length(unique(xlsx.name))) %>%
+    do(mutate(., number.of.ns = nrow(.))) %>%
+    ungroup() %>%
+    dplyr::select(sc.group,
+                  number.of.cells,
+                  number.of.ns) %>%
+    distinct() %>%
+    arrange(sc.group)
+  
+  return(count.df)
+  
+}
+```
+
+Count cells with at least one SC with two foci in male 1. Do it separately in SC ranks 1-4 and 5-7:
+
+```{r, echo=FALSE}
+count.cells.with.ns(male1.total.df, 2)
+```
+
+Plot the heatmaps for male 2 (Fig. S4C-F):
+
+```{r, echo=FALSE}
+plot.name.male2 = "male2_double_focus_heatmap.pdf"
+
+male2.sc.groups = list(1:4, 5:8, 9:11, 13:15)
+
+male2.plot.width = 13
+
+male2.plot.height = 12
+
+male2.total.df = virgatus.df.2 %>%
+  dplyr::mutate(sc.group = ifelse(chr.rank.order %in% male2.sc.groups[[1]], "1-4", 
+                                  ifelse(chr.rank.order %in% male2.sc.groups[[2]], "5-8",
+                                         ifelse(chr.rank.order %in% male2.sc.groups[[3]], "9-11",
+                                                ifelse(chr.rank.order %in% male2.sc.groups[[4]], "13-15",
+                                                       NA))))) %>%
+  dplyr::filter(!is.na(sc.group)) %>%
+  dplyr::mutate(sc.group = factor(sc.group, levels = c("1-4", "5-8", "9-11", "13-15")))
+
+male2.hm.res = plotDoubleFocusPositionHeatmap(total.df = male2.total.df,
+                                              dist.step.hm = dist.step.hm)
+
+ggsave(file.path(plot.dir, plot.name.male2),
+       male2.hm.res$plot,
+       width = male2.plot.width,
+       height = male2.plot.height)
+
+male2.hm.res$plot
+```
+
+Both males have a signal only in the upper left corners of their heatmaps, as expected. It means that, when in pairs, foci tend to be close to the centromere and telomere (likely, due to interference). 
+
+Count cells with at least one SC with two foci in male 2. Do it separately in SC ranks 1-4, 5-8, 9-11, 13-15:
+
+```{r, echo=FALSE}
+count.cells.with.ns(male2.total.df, 2)
+```
+
+As we have only a few pairs of foci in male 1, let us consider only male 2 for further interpretation. With the 5% relative distance step, we see that the proximal 5% of the relative SC length are empty, which reflects the absence of paired foci in that region. In contrast, the top row of the male 2 heatmap is not empty, which means that there are paired foci in the distal 5% of the relative SC length. Regarding the spread of paired foci, they can occur up to the middle of the SC (SC5-8) but mainly within ~40% of the relative SC length from the centromere and telomere.
+
+Here are the overall heatmaps for the main figure (Fig. 5H-I):
+
+```{r, echo=FALSE}
+dist_step_hm = 0.05
+
+male1.hm.res = plotDoubleFocusPositionHeatmap(virgatus.df.1 %>%
+                                                dplyr::mutate(sc.group = "SC1-16"),
+                                              dist.step.hm = dist_step_hm)
+
+male1.marked.hm = male1.hm.res$plot + 
+  geom_abline(slope = 1,
+              intercept = 0) + 
+  geom_hline(yintercept = 1)
+
+ggsave(file.path(plot.dir, "male1_double_focus_heatmap_total_marked.pdf"),
+       male1.marked.hm,
+       width = 6.5,
+       height = 6)
+
+male1.marked.hm
+
+male2.hm.res = plotDoubleFocusPositionHeatmap(virgatus.df.2 %>%
+                                                dplyr::mutate(sc.group = "SC1-16"),
+                                              dist.step.hm = dist_step_hm)
+
+ggsave(file.path(plot.dir, "male2_double_focus_heatmap_total.pdf"),
+       male2.hm.res$plot,
+       width = 6.5,
+       height = 6)
+
+male2.hm.res$plot
+```
+
+Of notice, there is a diagonal pattern in the male 2 heatmap: the closer to the telomere is one focus, the farther from the centromere is the range of the relative SC length where the other focus resides. This fact can be explained by the repelling influence of the centromere. Indeed, the closer one focus is to the telomere, the farther from the centromere the other focus can occur. Its location is limited by the centromere on the one side and the interference with the distal focus on the other side. Symmetrically, if the proximal focus emerges first, then the distal one is limited by a repelling influence of the telomere (although, a weaker one, than the influence of the centromere) and the interference with the proximal focus.
+
+Define the core set of *heatmap* cells as the set of cells which contain at least half the maximum number of foci observed in a cell. Define the characteristic ranges of interfocus distances, distances to the proximal focus and distances to the distal focus as the corresponding minimal ranges that encompass all core cells. Print out the ranges and mark them on the male 2 heatmap (Fig. 5I):
+
+```{r, echo=FALSE}
+max.focus.n = max(male2.hm.res$df$n)
+
+# select core heatmap cells and calculate mid interfocus distances in them;
+# the real interfocus distances in each cell can vary from 
+# the mid distance +/- 0.05 (the step of the relative distance 
+# in the heatmap)
+male2.core.df = male2.hm.res$df %>%
+  filter(n >= floor(max.focus.n / 2)) %>%
+  mutate(mid.ifd = bin2 - bin1)
+
+min.proximal = min(male2.core.df$bin1) - dist_step_hm / 2
+cat("Minimum distance to a proximal focus in a core cell:", min.proximal, "\n")
+# 0.05
+
+max.proximal = max(male2.core.df$bin1) + dist_step_hm / 2
+cat("Maximum distance to a proximal focus in a core cell:", max.proximal, "\n")
+# 0.3
+
+min.distal = min(male2.core.df$bin2) - dist_step_hm / 2
+cat("Minimum distance to a distal focus in a core cell:", min.distal, "\n")
+# 0.75
+
+max.distal = max(male2.core.df$bin2) + dist_step_hm / 2
+cat("Maximum distance to a distal focus in a core cell:", max.distal, "\n")
+# 0.95
+
+min.mid.idf = min(male2.core.df$mid.ifd) - dist_step_hm
+cat("Minimum distance between foci in a core cell:", min.mid.idf, "\n")
+# 0.45
+
+max.mid.idf = max(male2.core.df$mid.ifd) + dist_step_hm 
+cat("Maximum distance between foci in a core cell:", max.mid.idf, "\n")
+# 0.8
+
+male2.marked.hm = male2.hm.res$plot +
+  geom_vline(xintercept = min.proximal,
+             linetype = "dashed") +
+  geom_vline(xintercept = max.proximal,
+             linetype = "dashed") +
+  geom_hline(yintercept = min.distal,
+             linetype = "dashed") +
+  geom_hline(yintercept = max.distal,
+             linetype = "dashed") +
+  geom_abline(slope = 1, 
+              intercept = min.mid.idf,
+              linetype = "dotted") +
+  geom_abline(slope = 1, 
+              intercept = max.mid.idf,
+              linetype = "dotted") +
+  geom_abline(slope = 1,
+              intercept = 0) + 
+  geom_hline(yintercept = 1)
+
+ggsave(file.path(plot.dir, "male2_double_focus_heatmap_total_marked.pdf"),
+       male2.marked.hm,
+       width = 6.5,
+       height = 6)
+
+male2.marked.hm
+```
+
+Based on the definitions and results above, the characteristic range of distances to the proximal focus is 5-30%, and to the distal focus it is 75%-95%. These ranges roughly match the broad proximal and distal peaks of the distribution of foci in pairs along the SC (see above). This fact confirms that we reasonably defined the core set of heatmap cells. However, using the core set of cells, we now can assess the characteristic relative interfocus distance (which cannot be readily estimated from the said distribution). Based on the heatmap, this characteristic distance ranges widely, from 45% to 80%, which could be explained by the fact that the interference between foci should act in terms of absolute units of the SC length, and its typical reach may comprise very different proportions of SCs of different absolute lengths.
+
+## Session info
+
+```{r, echo=FALSE}
+sessionInfo()
+```
