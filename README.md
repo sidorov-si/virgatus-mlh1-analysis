@@ -1,6 +1,6 @@
 ## Analysis of meiotic recombination patterns in *Nothobranchius virgatus*
 
-This repository accompanies the following preprint: [to add].
+This repository accompanies the following preprint: [Sidorov et al., 2026](https://www.biorxiv.org/content/10.64898/2026.05.17.725703v1).
 
 `virgatus_analysis.qmd` - A Quarto R notebook generating plots from the main and supplementary figures, as well as supplementary tables.
 
