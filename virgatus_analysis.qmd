@@ -19,10 +19,12 @@ library(scales)
 library(RColorBrewer)
 
 # Change the path to yours
-project.dir = "/your/project/dir" 
+# project.dir = "/your/project/dir" 
+project.dir = "/Users/ss18818/projects/recombination/virgatus/code/virgatus-mlh1-analysis"
 
 # Change the path to yours
-data.dir = file.path(project.dir, "your", "data", "dir")
+# data.dir = file.path(project.dir, "your", "data", "dir")
+data.dir = project.dir
 
 # MicroMeasure Excel files for male 1,
 # available from Sviatoslav Sidorov upon a request
@@ -33,10 +35,12 @@ data.dir = file.path(project.dir, "your", "data", "dir")
 # xlsx.dir.2 = file.path(data.dir, "N_virgatus_male2")
 
 # Change the path to yours
-results.dir = file.path(project.dir, "your", "results", "dir")
+# results.dir = file.path(project.dir, "your", "results", "dir")
+results.dir = project.dir
 
 # Change the path to yours
-plot.dir = file.path(project.dir, "your", "plots", "dir")
+# plot.dir = file.path(project.dir, "your", "plots", "dir")
+plot.dir = file.path(project.dir, "plots")
 
 dist.step = 0.01
 ```
@@ -1328,8 +1332,6 @@ male2.t.res
 # 0.6184936
 ```
 
-Both males show a significant difference of the mean relative distance from 1/3 (under a p-value cutoff of 0.05).
-
 Plot the data and the obtained confidence intervals (Fig. 5E):
 
 ```{r, echo=FALSE}
@@ -1400,47 +1402,15 @@ ggsave(file.path(plot.dir, "relative_interfocus_dist_comparison.pdf"),
        height = 3)
 ```
 
-Because the two confidence intervals do not intersect:
-
-```{r, echo=FALSE}
-cat("Upper boundary of the male 1 confidence interval:", 
-    male1.t.res$conf.int[2], "\n")
-# 0.5849342
-cat("Lower boundary of the male 2 confidence interval:", 
-    male2.t.res$conf.int[1], "\n")
-# 0.5978356
-```
-
-the difference between the male 1 mean and the male 2 mean is also significant (at the level of the p-value cutoff of 0.05). It means that the interference in male 2 is stronger, as it has significantly longer SCs. Indeed, if its SCs were significantly shorter, then the *greater* mean relative distance in male 2 could be due to the *same* characteristic physical distance.
-
-Obtain the p-value of the corresponding two-sample two-sided t-test:
-
-```{r, echo=FALSE}
-male12.t.res = t.test(x = male1.relative.inter.dist.df$rel.inter.dist, 
-                      y = male2.relative.inter.dist.df$rel.inter.dist, 
-                      alternative = "two.sided")
-
-male12.t.res
-
-# Welch Two Sample t-test
-# data:  male1.relative.inter.dist.df$rel.inter.dist and male2.relative.inter.dist.df$rel.inter.dist
-# t = -3.0364, df = 34.637, p-value = 0.004527
-# alternative hypothesis: true difference in means is not equal to 0
-# 95 percent confidence interval:
-#  -0.15313066 -0.03038567
-# sample estimates:
-# mean of x mean of y 
-# 0.5267354 0.6184936
-```
-
-Adjust the three p-values for multiple comparisons, using the Bonferroni correction method:
+Adjust the two p-values for multiple comparisons, using the Bonferroni correction method:
 
 ```{r, echo=FALSE}
 p.adjust(c(male1.t.res$p.value,
-           male2.t.res$p.value,
-           male12.t.res$p.value),
+           male2.t.res$p.value),
          method = "bonferroni")
 ```
+
+Both adjusted p-values are significant under the 0.05 cutoff.
 
 ## Test the difference in absolute SC lengths
 
